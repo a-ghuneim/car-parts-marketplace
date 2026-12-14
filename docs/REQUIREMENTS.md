@@ -1,0 +1,180 @@
+# Car Parts Marketplace — Project Requirements & Scope
+
+## 1. Project Overview
+
+The Car Parts Marketplace is a multi-vendor web application that connects automotive spare parts sellers with customers looking to purchase new and second-hand car parts.
+
+The platform simplifies finding spare parts by providing product search, vehicle compatibility filtering, inventory management and online ordering.
+
+## 2. Project Objectives
+
+- Provide a centralized marketplace for automotive spare parts.
+- Support both new and second-hand products.
+- Allow multiple sellers to manage their listings.
+- Help customers find compatible spare parts.
+- Provide a complete purchasing and order management workflow.
+- Demonstrate full-stack development, relational database design and Agile project management.
+
+## 3. Project Team
+
+| Member | Role |
+|---|---|
+| Ahmad Ghuneim | Team Leader & Full-Stack Developer |
+| Bilal Yassin | Full-Stack Developer |
+| Louay Abou Merhi | Full-Stack Developer |
+
+## 4. User Roles
+
+### Guest
+- Browse products.
+- Search and filter products.
+- View product details.
+- Register as a customer or seller.
+
+### Customer
+- Manage personal profile.
+- Browse new and second-hand parts.
+- Filter products by vehicle compatibility.
+- Manage shopping cart.
+- Place orders using cash on delivery.
+- View order history and track order status.
+
+### Seller
+- Manage store profile.
+- Submit account for administrator approval.
+- Create, edit and archive product listings.
+- Upload product images.
+- Specify product condition and vehicle compatibility.
+- Manage prices and inventory.
+- Manage received orders.
+- View seller dashboard.
+
+### Administrator
+- Manage customer and seller accounts.
+- Approve or reject sellers.
+- Manage product categories.
+- Manage vehicle manufacturers and models.
+- Moderate product listings.
+- View marketplace orders and statistics.
+
+## 5. Functional Requirements
+
+- FR-01: User registration, login and logout.
+- FR-02: Role-based access control.
+- FR-03: User and seller profile management.
+- FR-04: Seller approval and account management.
+- FR-05: Spare parts category management.
+- FR-06: Vehicle manufacturer and model management.
+- FR-07: Product listing management.
+- FR-08: New and second-hand product conditions.
+- FR-09: Product image uploads.
+- FR-10: Vehicle compatibility management.
+- FR-11: Product catalog, search and filtering.
+- FR-12: Shopping cart management.
+- FR-13: Cash-on-delivery checkout.
+- FR-14: Multi-seller order management.
+- FR-15: Inventory and stock validation.
+- FR-16: Customer order history and tracking.
+- FR-17: Administrator and seller dashboards.
+
+## 6. Non-Functional Requirements
+
+- NFR-01: Responsive frontend design.
+- NFR-02: Secure password hashing and authentication.
+- NFR-03: Backend authorization and ownership validation.
+- NFR-04: Frontend and backend input validation.
+- NFR-05: Normalized relational database.
+- NFR-06: Database transactions for checkout and stock management.
+- NFR-07: Consistent REST API responses and error handling.
+- NFR-08: Maintainable and modular code structure.
+- NFR-09: Git-based version control and code review.
+- NFR-10: Project installation and API documentation.
+
+## 7. Business Rules
+
+- Only approved and active sellers can publish products.
+- Products must be classified as NEW or USED.
+- Second-hand products require condition notes and an actual photograph.
+- Sellers can manage only their own products and orders.
+- Product prices must be greater than zero.
+- Stock quantities cannot be negative.
+- Out-of-stock products cannot be purchased.
+- Archived and removed products cannot be purchased.
+- Product compatibility is manually specified by sellers.
+- A product can be compatible with multiple vehicles.
+- An order can contain products from multiple sellers.
+- Historical order prices must remain unchanged.
+- Stock deduction and order creation must be transactional.
+- Cash on delivery is the only supported payment method.
+
+## 8. Technology Stack
+
+| Component | Technology |
+|---|---|
+| Frontend | React, TypeScript, Vite |
+| Styling | Tailwind CSS |
+| Backend | Node.js, Express.js, TypeScript |
+| Database | PostgreSQL |
+| Query Builder | Knex.js |
+| Authentication | JWT and bcrypt |
+| Validation | Zod |
+| Environment | Docker |
+| Version Control | GitHub |
+| Project Management | Jira |
+| Database Design | DrawDB |
+| API Testing | Postman |
+
+## 9. Out-of-Scope Features
+
+The following features will not be implemented during the initial release:
+
+- Online payment gateways.
+- Mobile applications.
+- Real-time customer and seller messaging.
+- Artificial intelligence.
+- Automated VIN decoding.
+- External automotive compatibility APIs.
+- Delivery company integrations.
+- Seller commission and payout systems.
+- Advanced analytics.
+- Wishlist and product reviews.
+- Advanced warranty and return management.
+
+## 10. Project Timeline
+
+Start date: December 14, 2026.
+
+End date: December 25, 2026.
+
+Duration: 10 working days.
+
+Working hours: 9:00 AM–4:00 PM.
+
+Lunch break: 12:00 PM–1:00 PM.
+
+Total team working capacity: 180 hours.
+
+### Sprint 1 — December 14–18
+
+Project initialization, database design, authentication, user management, vehicle management and initial product listings.
+
+### Sprint 2 — December 21–25
+
+Product catalog, filtering, shopping cart, checkout, order management, dashboards, integration, testing and documentation.
+
+## 11. Final Deliverables
+
+- Project requirements document.
+- Entity Relationship Diagram (ERD).
+- Database migrations and seeders.
+- Functional REST API.
+- Responsive React frontend.
+- GitHub repository.
+- Organized Jira project and sprint board.
+- API documentation.
+- Project README.
+- Final presentation and live demonstration.
+
+## 12. Project Acceptance
+
+The project will be considered successfully delivered when a customer can register, find a compatible new or second-hand spare part, add it to their cart, place an order and track its status, while sellers and administrators can perform their respective management operations.
