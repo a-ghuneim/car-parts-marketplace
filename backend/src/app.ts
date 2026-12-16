@@ -7,7 +7,7 @@ import { errorHandler } from "./middleware/error.middleware.js";
 import { apiLimiter } from "./middleware/rate-limit.middleware.js";
 import { logRequest } from "./middleware/request-log.middleware.js";
 import healthRoutes from "./routes/health.routes.js";
-import apiExtension from "./routes/api-extension.js";
+import usersRoutes from "./routes/users.routes.js";
 
 const app = express();
 
@@ -23,7 +23,8 @@ app.use(cors({
   credentials: false,
 }));
 app.use("/api/health", healthRoutes);
-app.use("/api", apiLimiter, express.json({ limit: "16kb" }), apiExtension);
+app.use("/api", apiLimiter, express.json({ limit: "16kb" }));
+app.use("/api/auth", usersRoutes);
 
 app.use((_req, _res, next) => {
   next(new AppError(404, "Route not found"));
