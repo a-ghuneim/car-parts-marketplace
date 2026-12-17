@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { createUser } from "../services/users.service.js";
+import { createUser, loginUser } from "../services/users.service.js";
 
 export async function registerUser(_req: Request, res: Response): Promise<void> {
   const user = await createUser(res.locals.body);
@@ -9,4 +9,9 @@ export async function registerUser(_req: Request, res: Response): Promise<void> 
       ? "Seller account created. An administrator must approve your account before you can sell."
       : "Your customer account has been created.",
   });
+}
+
+export async function login(_req: Request, res: Response): Promise<void> {
+  const data = await loginUser(res.locals.body);
+  res.set("Cache-Control", "no-store").json({ success: true, data });
 }

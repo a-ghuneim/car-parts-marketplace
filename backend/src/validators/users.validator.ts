@@ -9,3 +9,6 @@ export const registration = z.strictObject({
 });
 
 export type RegistrationInput = z.infer<typeof registration>;
+
+export const login = z.strictObject({ email: registration.shape.email, password: z.string().min(1) });
+export type LoginInput = z.infer<typeof login>;

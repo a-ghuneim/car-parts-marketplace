@@ -3,7 +3,8 @@ import { jwtVerify } from "jose";
 import db from "../config/database.js";
 import { env } from "../config/env.js";
 import { AppError } from "../errors/AppError.js";
-import type { AuthenticatedUser } from "../types/auth.js";
+import type {} from "../types/auth.js";
+import { publicRoles, type UserRecord } from "../types/users.js";
 
 const key = new TextEncoder().encode(env.JWT_SECRET);
 
@@ -31,13 +32,13 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
     unauthorized(res);
   }
 
-  const account = await db<{ id: number; role: AuthenticatedUser["role"]; status: string }>("users")
+  const account = await db<UserRecord>("users")
     .select("id", "role", "status")
     .where("id", subject)
     .first();
   if (!account) unauthorized(res);
-  if (account.status !== "ACTIVE") throw new AppError(403, "Account is not active");
+  if (account.status !== "active") throw new AppError(403, "Account is not active");
 
-  req.user = { id: account.id, role: account.role, status: account.status };
+  req.user = { id: account.id, role: publicRoles[account.role], status: "ACTIVE" };
   next();
 }
