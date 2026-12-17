@@ -1,22 +1,60 @@
-import { argon2id, hash } from "argon2";
+import { argon2id, hash, verify } from "argon2";
+import { SignJWT } from "jose";
+import { env } from "../config/env.js";
 import db from "../config/database.js";
 import { AppError } from "../errors/AppError.js";
-import type { User, UserRecord } from "../types/users.js";
-import type { RegistrationInput } from "../validators/users.validator.js";
+import { publicRoles, storedRoles, type User, type UserRecord } from "../types/users.js";
+import type { LoginInput, RegistrationInput } from "../validators/users.validator.js";
 
 export async function createUser({ name, email, password, role }: RegistrationInput): Promise<User> {
   const [user] = await db<UserRecord>("users")
     .insert({
       name,
       email,
-      role,
+      role: storedRoles[role],
       password_hash: await hash(password, { type: argon2id }),
-      seller_status: role === "SELLER" ? "PENDING" : null,
     })
     .onConflict("email")
     .ignore()
-    .returning(["id", "name", "email", "role", "seller_status"]);
+    .returning(["id", "name", "email", "role", "status"]);
 
   if (!user) throw new AppError(409, "An account with this email already exists.");
-  return user;
+  return { ...user, role, status: user.status === "active" ? "ACTIVE" : "SUSPENDED" };
+}
+
+const accessTokenLifetime = 3600;
+// Run the same password verification when an email has no matching account.
+const dummyPasswordHash = hash("unused login placeholder", { type: argon2id });
+
+export async function loginUser({ email, password }: LoginInput) {
+  const account = await db<UserRecord>("users")
+    .select("id", "name", "email", "phone", "role", "status", "password_hash")
+    .where({ email })
+    .first();
+  const matches = await verify(account?.password_hash ?? await dummyPasswordHash, password);
+  if (!matches || !account) throw new AppError(401, "Invalid email or password.", undefined, "INVALID_CREDENTIALS");
+  if (account.status !== "active") throw new AppError(403, "Account is suspended.", undefined, "ACCOUNT_SUSPENDED");
+
+  const profile = account.role === "seller"
+    ? await db("seller_profiles").where({ user_id: account.id })
+      .first("id", "user_id", "store_name", "phone", "location", "description", "approval_status")
+    : null;
+
+  const token = await new SignJWT({})
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(String(account.id))
+    .setIssuedAt()
+    .setExpirationTime(Math.floor(Date.now() / 1000) + accessTokenLifetime)
+    .sign(new TextEncoder().encode(env.JWT_SECRET));
+
+  return {
+    access_token: token,
+    token_type: "Bearer",
+    expires_in: accessTokenLifetime,
+    user: {
+      id: account.id, name: account.name, email: account.email, phone: account.phone,
+      role: publicRoles[account.role], status: "ACTIVE",
+    },
+    seller_profile: profile ? { ...profile, approval_status: profile.approval_status.toUpperCase() } : null,
+  };
 }

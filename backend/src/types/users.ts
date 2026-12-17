@@ -5,7 +5,15 @@ export interface User {
   name: string;
   email: string;
   role: typeof registrationRoles[number] | "ADMIN";
-  seller_status: "PENDING" | "APPROVED" | "REJECTED" | null;
+  status: "ACTIVE" | "SUSPENDED";
 }
 
-export type UserRecord = User & { password_hash: string };
+export const storedRoles = { CUSTOMER: "customer", SELLER: "seller", ADMIN: "admin" } as const;
+export const publicRoles = { customer: "CUSTOMER", seller: "SELLER", admin: "ADMIN" } as const;
+
+export interface UserRecord extends Omit<User, "role" | "status"> {
+  role: keyof typeof publicRoles;
+  status: "active" | "suspended";
+  phone: string | null;
+  password_hash: string;
+}
