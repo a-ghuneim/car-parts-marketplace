@@ -7,6 +7,8 @@ import MarketplaceLayout from '@/layouts/MarketplaceLayout';
 import NotFound from '@/pages/NotFound';
 import Placeholder from '@/pages/Placeholder';
 
+import Profile from '@/pages/Profile';
+
 // Bigger pages download only when someone opens them
 const Home = lazy(() => import('@/pages/home/Home'));
 const Styleguide = lazy(() => import('@/pages/styleguide/Styleguide'));
@@ -25,6 +27,7 @@ export default function App() {
             <Route path="categories" element={<Placeholder title="Categories" />} />
             <Route path="cart" element={<Placeholder title="Cart" />} />
             <Route path="sell" element={<Placeholder title="Sell your parts" />} />
+            <Route path="profile" element={<Profile />} />
             <Route path="login" element={<Login />} />
             <Route path="register" element={<Register />} />
             <Route path="help" element={<Placeholder title="Help centre" />} />

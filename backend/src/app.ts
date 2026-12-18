@@ -11,6 +11,8 @@ import { requireApprovedSeller, requireRole } from "./middleware/authorization.m
 import healthRoutes from "./routes/health.routes.js";
 import usersRoutes from "./routes/users.routes.js";
 
+import account from "./routes/account.js";
+
 const app = express();
 
 app.disable("x-powered-by");
@@ -30,6 +32,8 @@ app.use("/api/auth", usersRoutes);
 app.use("/api/admin", authenticate, requireRole("ADMIN"));
 app.use("/api/seller", authenticate, requireRole("SELLER"));
 app.post("/api/products", authenticate, requireApprovedSeller);
+
+app.use("/api/users", account);
 
 app.use((_req, _res, next) => {
   next(new AppError(404, "Route not found"));

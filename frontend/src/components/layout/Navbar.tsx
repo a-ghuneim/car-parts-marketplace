@@ -106,7 +106,7 @@ export default function Navbar({ cartCount = 0 }: NavbarProps) {
           {user ? (
             <>{dashboard && <Link to={dashboard} className="navbar__link" data-rail>
               <Icon name="user" size={18} /> {user.name}
-            </Link>}<Button variant="dark" size="sm" onClick={logout}>Log out</Button></>
+            </Link>}<Link to="/profile">Profile</Link><Button variant="dark" size="sm" onClick={logout}>Log out</Button></>
           ) : (
             <>
               <NavLink to="/login" className="navbar__link" data-rail>Log in</NavLink>
