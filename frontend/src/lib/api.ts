@@ -59,9 +59,11 @@ async function request<T>(method: string, path: string, body?: unknown, options:
 
   if (!response.ok) {
     const fallback = response.status >= 500 ? 'The server had a problem. Try again in a moment.' : 'The request was not accepted.';
-    throw new ApiError(payload?.error?.message ?? payload?.message ?? fallback, response.status, Object.fromEntries(
-      Object.entries(payload?.error?.details ?? payload?.errors ?? {}).map(([key, value]) => [key, String(Array.isArray(value) ? value[0] : value)])
-    ));
+    const details = payload?.error?.details ?? payload?.errors ?? {};
+    const fields = Array.isArray(details)
+      ? details.map(({ field, message }) => [field, message])
+      : Object.entries(details).map(([key, value]) => [key, String(Array.isArray(value) ? value[0] : value)]);
+    throw new ApiError(payload?.error?.message ?? payload?.message ?? fallback, response.status, Object.fromEntries(fields));
   }
   if (payload === null) throw new ApiError('The server sent an answer this page cannot read.', response.status);
   return payload as T;
