@@ -1,0 +1,120 @@
+/* ---------- Marketplace ---------- */
+.shell { display: flex; flex-direction: column; min-height: 100dvh; }
+.shell__main { flex: 1; }
+.page-loader { display: grid; place-items: center; min-height: 50vh; color: var(--steel); }
+
+/* ---------- Dashboard ---------- */
+.dash { --side: var(--sidebar-w); }
+.dash.is-collapsed { --side: var(--sidebar-rail); }
+.dash__body { display: flex; flex-direction: column; min-height: 100dvh; margin-left: var(--side); transition: margin-left 320ms var(--ease-out); }
+.dash__topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--topbar-h);
+  padding-inline: clamp(16px, 2.6vw, 36px);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.dash__title { margin-right: auto; max-width: none; font-weight: 750; font-stretch: var(--width-wide); font-size: 1.125rem; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash__user { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; white-space: nowrap; }
+.dash__avatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 750; }
+.dash__content { flex: 1; width: 100%; max-width: 1440px; padding: clamp(24px, 3vw, 40px) clamp(16px, 2.6vw, 36px) 64px; }
+.dash__content .container { padding-inline: 0; }
+.dash__content .page { padding-block: 0; }
+
+/* ---------- Sidebar ---------- */
+.sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  width: var(--side);
+  padding: 0 14px 16px 26px;
+  transition: width 320ms var(--ease-out), transform 340ms var(--ease-out), visibility 340ms;
+}
+.sidebar__head { display: flex; align-items: center; justify-content: space-between; flex: none; height: var(--topbar-h); overflow: hidden; }
+.sidebar__nav { position: relative; margin-top: 20px; }
+.sidebar__nav ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.sidebar .nut-rail--vertical { inset: 0 auto 0 -14px; z-index: 1; width: 2px; background: var(--ink-line); }
+
+.sidebar__link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--on-ink);
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--fast), background-color var(--fast);
+}
+.sidebar__link svg { flex: none; transition: transform var(--medium) var(--ease-seat); }
+.sidebar__link:hover { color: #fff; }
+.sidebar__link:hover svg { transform: scale(1.12); }
+.sidebar__link.active { background: var(--ink-soft); color: #fff; }
+.sidebar__link.active svg { color: var(--accent); }
+.sidebar__label { transition: opacity 200ms, transform 320ms var(--ease-out); }
+.sidebar__foot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--ink-line); }
+.sidebar .sidebar__close { display: none; }
+.sidebar-overlay { display: none; }
+
+@media (min-width: 1024px) {
+  .is-collapsed .brand__name, .is-collapsed .sidebar__label { opacity: 0; pointer-events: none; }
+  .is-collapsed .sidebar__label { transform: translateX(-8px); }
+  .is-collapsed .sidebar__collapse svg { transform: scaleX(-1); }
+  .brand__name { transition: opacity 200ms; }
+
+  /* Names appear beside the icons when the sidebar is collapsed */
+  .is-collapsed .sidebar__link::after {
+    content: attr(data-tip);
+    position: absolute;
+    left: calc(100% + 12px);
+    padding: 8px 12px;
+    border-radius: 6px;
+    background: var(--ink);
+    color: #fff;
+    font-size: var(--text-sm);
+    opacity: 0;
+    transform: translateX(-8px);
+    pointer-events: none;
+    transition: opacity var(--fast), transform var(--medium) var(--ease-out);
+  }
+  .is-collapsed .sidebar__link:is(:hover, :focus-visible)::after { opacity: 1; transform: none; }
+  .dash__menu { display: none !important; }
+}
+
+@media (max-width: 1023px) {
+  .dash__body { margin-left: 0; }
+  .sidebar { --side: min(312px, 86vw); visibility: hidden; transform: translateX(-100%); overflow-y: auto; }
+  .sidebar.is-open { visibility: visible; transform: none; transition: transform 340ms var(--ease-out); }
+  .sidebar .sidebar__close { display: inline-grid; }
+  .sidebar__collapse { display: none; }
+  .sidebar-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    background: rgb(15 18 21 / 0.6);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 300ms;
+  }
+  .sidebar-overlay.is-open { opacity: 1; pointer-events: auto; }
+}
+@media (max-width: 479px) {
+  .dash__user-name { display: none; }
+}
+main:focus { outline: none; }
