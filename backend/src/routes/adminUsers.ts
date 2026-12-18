@@ -17,7 +17,7 @@ router.get("/",validateQuery(list),async (_req,res)=>{
   if(role) q.where("role",role.toLowerCase());
   if(status) q.where("status",status.toLowerCase());
   const result = await listPage(q,page,limit);
-  res.json({...result,data:result.data.map(user=>({...user,role:user.role.toUpperCase(),status:user.status.toUpperCase()}))});
+  res.json({...result,data:result.data.map((user: {role:string;status:string})=>({...user,role:user.role.toUpperCase(),status:user.status.toUpperCase()}))});
 });
 router.patch("/:id/status",validateParams(idParamSchema),validateBody(z.strictObject({status})),async (_req,res)=>{
   const [user] = await db("users").where({id:res.locals.params.id}).whereIn("role",["seller","customer"])
