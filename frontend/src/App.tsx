@@ -9,6 +9,8 @@ import Placeholder from '@/pages/Placeholder';
 
 import Profile from '@/pages/Profile';
 
+import Store from '@/pages/Store';
+
 // Bigger pages download only when someone opens them
 const Home = lazy(() => import('@/pages/home/Home'));
 const Styleguide = lazy(() => import('@/pages/styleguide/Styleguide'));
@@ -26,7 +28,7 @@ export default function App() {
             <Route path="shop" element={<Placeholder title="Shop parts" />} />
             <Route path="categories" element={<Placeholder title="Categories" />} />
             <Route path="cart" element={<Placeholder title="Cart" />} />
-            <Route path="sell" element={<Placeholder title="Sell your parts" />} />
+            <Route path="sell" element={<Store />} />
             <Route path="profile" element={<Profile />} />
             <Route path="login" element={<Login />} />
             <Route path="register" element={<Register />} />
