@@ -1,4 +1,4 @@
-import { useCart } from '@/context/Cart';
+import { useCart } from '@/context/useCart';
 import { Button } from '@/components/ui';
 export default function Cart(){
  const cart=useCart();

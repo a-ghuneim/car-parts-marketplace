@@ -1,6 +1,7 @@
-import { createContext,useContext,useEffect,useState,type ReactNode } from 'react';
+import { useEffect,useState,type ReactNode } from 'react';
+import { CartContext as Context,type CartLine } from './useCart';
 import { useSession } from './Session';
-export interface CartLine {product_id:number;quantity:number}
+
 const prefix='partline.cart.',guest=prefix+'guest';
 const positive=(value:number)=>Number.isSafeInteger(value)&&value>0;
 function merge(lines:CartLine[]){
@@ -48,7 +49,7 @@ function useCartState(key:string|null){
  return {lines,error,available:Boolean(key),add:(id:number,value:number,stock:number)=>quantity(id,value,stock,true),
   update:(id:number,value:number,stock:number)=>quantity(id,value,stock,false),remove:(id:number)=>change(rows=>rows.filter(r=>r.product_id!==id)),clear:()=>change(()=>[])};
 }
-const Context=createContext<ReturnType<typeof useCartState>|null>(null);
+
 function CurrentCart({storageKey,children}:{storageKey:string|null;children:ReactNode}){
  const value=useCartState(storageKey);return <Context.Provider value={value}>{children}</Context.Provider>;
 }
@@ -58,4 +59,4 @@ export function CartProvider({children}:{children:ReactNode}){
  const key=state.status!=='success'?null:!user?guest:user.role==='CUSTOMER'?prefix+'customer.'+user.id:null;
  return <CurrentCart key={key??'unavailable'} storageKey={key}>{children}</CurrentCart>;
 }
-export function useCart(){const cart=useContext(Context);if(!cart) throw new Error('CartProvider required');return cart;}
+

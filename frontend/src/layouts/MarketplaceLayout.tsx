@@ -4,7 +4,7 @@ import Navbar from '@/components/layout/Navbar';
 import PageTransition from '@/components/layout/PageTransition';
 import { CategoriesProvider } from '@/context/CategoriesContext';
 import './layouts.css';
-import { useCart } from '@/context/Cart';
+import { useCart } from '@/context/useCart';
 
 /** Public pages: navbar on top, footer held to the bottom on short pages. */
 export default function MarketplaceLayout() {
