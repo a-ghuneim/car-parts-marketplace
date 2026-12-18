@@ -8,11 +8,14 @@ interface Props<T extends Row>{
   cells:(row:T)=>ReactNode[]; actions?:(row:T,reload:()=>void)=>ReactNode;
   version?:number; extraParams?:Record<string,string>;
 }
-export default function ManagementList<T extends Row>({title,path,filters={},headings,cells,actions,version,extraParams}:Props<T>){
+export default function ManagementList<T extends Row>(props:Props<T>){
+  return <ListContent key={props.version} {...props}/>;
+}
+function ListContent<T extends Row>({title,path,filters={},headings,cells,actions,extraParams}:Props<T>){
   const [page,setPage]=useState(1);
   const [params,setParams]=useState<Record<string,string>>({});
   const query=JSON.stringify({...params,...extraParams,page});
-  const load=useCallback((signal:AbortSignal)=>api.get<{data:T[];meta:{total_pages:number}}>(path,{signal,params:JSON.parse(query)}),[path,query,version]);
+  const load=useCallback((signal:AbortSignal)=>api.get<{data:T[];meta:{total_pages:number}}>(path,{signal,params:JSON.parse(query)}),[path,query]);
   const state=useAsync(load);
   function filter(key:string,value:string){const next={...params}; if(value) next[key]=value; else delete next[key]; setParams(next);setPage(1);}
   return <section className="stack"><h1>{title}</h1><Input label="Search" type="search" value={params.search ?? ''} onChange={e=>filter('search',e.target.value)}/>
