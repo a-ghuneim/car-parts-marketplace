@@ -21,6 +21,8 @@ import CreateProduct from '@/pages/CreateProduct';
 
 import SellerProducts from '@/pages/SellerProducts';
 
+import Cart from '@/pages/Cart';
+
 // Bigger pages download only when someone opens them
 const Home = lazy(() => import('@/pages/home/Home'));
 const Styleguide = lazy(() => import('@/pages/styleguide/Styleguide'));
@@ -37,7 +39,7 @@ export default function App() {
             <Route index element={<Home />} />
             <Route path="shop" element={<Placeholder title="Shop parts" />} />
             <Route path="categories" element={<Placeholder title="Categories" />} />
-            <Route path="cart" element={<Placeholder title="Cart" />} />
+            <Route path="cart" element={<Cart />} />
             <Route path="sell" element={<Store />} />
             <Route path="profile" element={<Profile />} />
             <Route path="login" element={<Login />} />
