@@ -19,20 +19,22 @@ export async function createUser({
   email,
   password,
   role,
+  phone,
 }: RegistrationInput): Promise<User> {
   const [user] = await db<UserRecord>("users")
     .insert({
       name,
       email,
+      phone: phone || null,
       role: storedRoles[role],
       password_hash: await hash(password, { type: argon2id }),
     })
     .onConflict("email")
     .ignore()
-    .returning(["id", "name", "email", "role", "status"]);
+    .returning(["id", "name", "email", "phone", "role", "status"]);
 
   if (!user)
-    throw new AppError(409, "An account with this email already exists.");
+    throw new AppError(409, "An account with this email already exists.", undefined, "EMAIL_EXISTS");
   return {
     ...user,
     role,
@@ -49,10 +51,8 @@ export async function loginUser({ email, password }: LoginInput) {
     .select("id", "name", "email", "phone", "role", "status", "password_hash")
     .where({ email })
     .first();
-  const matches = await verify(
-    account?.password_hash ?? (await dummyPasswordHash),
-    password,
-  );
+  const digest = account?.password_hash ?? await dummyPasswordHash;
+  const matches = digest.startsWith("$argon2") && await verify(digest, password);
   if (!matches || !account)
     throw new AppError(
       401,

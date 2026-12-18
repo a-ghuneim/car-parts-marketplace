@@ -4,9 +4,11 @@ import { createUser, getSession, loginUser } from "../services/users.service.js"
 export async function registerUser(_req: Request, res: Response): Promise<void> {
   const user = await createUser(res.locals.body);
   res.status(201).json({
+    success: true,
+    data: user,
     user,
     message: user.role === "SELLER"
-      ? "Seller account created. An administrator must approve your account before you can sell."
+      ? "Seller account created. Log in and create your store profile. You can sell once an administrator approves your store."
       : "Your customer account has been created.",
   });
 }

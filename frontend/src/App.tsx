@@ -1,6 +1,7 @@
 import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
 import { lazy } from 'react';
 import { Route, Routes } from 'react-router-dom';
+import Register from '@/pages/Register';
 import Login from '@/pages/Login';
 import MarketplaceLayout from '@/layouts/MarketplaceLayout';
 import NotFound from '@/pages/NotFound';
@@ -25,7 +26,7 @@ export default function App() {
             <Route path="cart" element={<Placeholder title="Cart" />} />
             <Route path="sell" element={<Placeholder title="Sell your parts" />} />
             <Route path="login" element={<Login />} />
-            <Route path="register" element={<Placeholder title="Create account" />} />
+            <Route path="register" element={<Register />} />
             <Route path="help" element={<Placeholder title="Help centre" />} />
             <Route path="returns" element={<Placeholder title="Returns" />} />
             <Route path="contact" element={<Placeholder title="Contact us" />} />

@@ -4,6 +4,7 @@ export interface User {
   id: number;
   name: string;
   email: string;
+  phone: string | null;
   role: typeof registrationRoles[number] | "ADMIN";
   status: "ACTIVE" | "SUSPENDED";
 }
@@ -14,6 +15,5 @@ export const publicRoles = { customer: "CUSTOMER", seller: "SELLER", admin: "ADM
 export interface UserRecord extends Omit<User, "role" | "status"> {
   role: keyof typeof publicRoles;
   status: "active" | "suspended";
-  phone: string | null;
   password_hash: string;
 }
