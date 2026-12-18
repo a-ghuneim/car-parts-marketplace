@@ -102,7 +102,7 @@ Any other errors must use the same JSON envelope. The frontend branches on HTTP 
 - Only CUSTOMER and SELLER roles may register. ADMIN accounts are seeded, not publicly registered.
 - A pending or rejected seller can log in and manage their own personal/store profile, but cannot publish or manage listings or fulfill orders. Selling routes require an active user and APPROVED seller profile.
 - Product owner means `products.seller_id` matches the authenticated seller profile ID. Order owner means `orders.customer_id` matches the current user ID. Seller order owner means `seller_orders.seller_id` matches the current seller profile ID.
-- Use password hashing with bcrypt. Never return passwords or password_hash.
+- Use password hashing with Argon2id. Never return passwords or password_hash.
 - Frontend route guards are for UI convenience; the backend must enforce every permission.
 - Logout clears the access token and authentication state client-side. With stateless access tokens, logout does not revoke a copied token before expiration. No logout endpoint or refresh session is required for this MVP.
 
@@ -199,7 +199,7 @@ Request:
 }
 ```
 
-Required: name (1–100 characters), email (valid, trimmed and lowercased, max 255), password (at least 8 characters and at most 72 UTF-8 bytes for bcrypt), role (CUSTOMER or SELLER). Phone is optional (max 20 characters). Email must be unique; duplicate returns 409 EMAIL_EXISTS. Store creation is separate for sellers. Registration does not log the user in automatically.
+Required: name (1–100 characters), email (valid, trimmed and lowercased, max 255), password (8 to 128 characters), role (CUSTOMER or SELLER). Phone is optional (max 20 characters). Email must be unique; duplicate returns 409 EMAIL_EXISTS. Store creation is separate for sellers. Registration does not log the user in automatically.
 
 201 response data (User):
 
