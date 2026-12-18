@@ -19,8 +19,13 @@ Migrations run in filename order, which follows foreign-key dependencies:
 | 08 | `orders` | users |
 | 09 | `seller_orders` | orders, seller_profiles |
 | 10 | `order_items` | seller_orders, products |
+| 11 | v2 constraints and seller/status index | existing marketplace tables |
 
 The schema has no `carts` / `cart_items` tables.
+
+Migration 11 normalizes existing email addresses in the migration transaction. If addresses collide after normalization or existing rows violate a new constraint, PostgreSQL rolls back the migration. Resolve the conflicting records before retrying. Rolling back after recording a compatibility year above 2100 requires resolving those rows because the previous schema caps years at 2100.
+
+To verify the schema, configure the backend for a local PostgreSQL database and run `npm test` with `RUN_DB_TESTS=1` from `backend`. The test migrates and removes its own temporary schema and requires permission to create schemas.
 
 ## Commands
 
