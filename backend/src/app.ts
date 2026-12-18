@@ -7,7 +7,8 @@ import { errorHandler } from "./middleware/error.middleware.js";
 import { apiLimiter } from "./middleware/rate-limit.middleware.js";
 import { logRequest } from "./middleware/request-log.middleware.js";
 import { authenticate } from "./middleware/auth.middleware.js";
-import { requireApprovedSeller, requireRole } from "./middleware/authorization.middleware.js";
+import { requireRole } from "./middleware/authorization.middleware.js";
+import { uploads } from "./routes/productCreate.js";
 import healthRoutes from "./routes/health.routes.js";
 import usersRoutes from "./routes/users.routes.js";
 
@@ -22,6 +23,8 @@ import adminSellers from "./routes/adminSellers.js";
 import reference from "./routes/reference.js";
 
 import models from "./routes/models.js";
+
+import productCreate from "./routes/productCreate.js";
 
 const app = express();
 
@@ -41,7 +44,7 @@ app.use("/api", apiLimiter, express.json({ limit: "16kb" }));
 app.use("/api/auth", usersRoutes);
 app.use("/api/admin", authenticate, requireRole("ADMIN"));
 app.use("/api/seller", authenticate, requireRole("SELLER"));
-app.post("/api/products", authenticate, requireApprovedSeller);
+app.use("/uploads", uploads);
 
 app.use("/api/users", account);
 
@@ -54,6 +57,8 @@ app.use("/api/admin/sellers", adminSellers);
 app.use("/api", reference);
 
 app.use("/api", models);
+
+app.use("/api/products", productCreate);
 
 app.use((_req, _res, next) => {
   next(new AppError(404, "Route not found"));
