@@ -29,5 +29,9 @@ export function errorHandler(error: unknown, _req: Request, res: Response, next:
   }
 
   const { statusCode, message, details, code } = publicError(error);
-  res.status(statusCode).json({ error: { code, message, details } });
+  const codes: Record<number, string> = { 400: "VALIDATION_ERROR", 401: "AUTH_REQUIRED", 403: "FORBIDDEN",
+    404: "NOT_FOUND", 409: "DUPLICATE_RESOURCE", 413: "FILE_TOO_LARGE", 415: "UNSUPPORTED_MEDIA_TYPE",
+    429: "RATE_LIMITED", 500: "INTERNAL_ERROR" };
+  const fields = details && Object.entries(details).flatMap(([field, messages]) => messages.map(message => ({field, message})));
+  res.status(statusCode).json({ success: false, error: { code: code ?? codes[statusCode], message, details: fields } });
 }
