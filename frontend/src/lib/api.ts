@@ -42,7 +42,7 @@ async function request<T>(method: string, path: string, body?: unknown, options:
     response = await fetch(buildUrl(path, options.params), {
       method,
       signal: options.signal,
-      credentials: 'include',
+      credentials: 'omit',
       headers: {
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),

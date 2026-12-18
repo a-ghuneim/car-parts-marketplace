@@ -19,9 +19,11 @@ export default function Login() {
     try {
       const dashboard = await login(String(fields.get('email')), String(fields.get('password')));
       const from = location.state?.from;
-      navigate(typeof from === 'string' && /^\/(admin|dashboard)([/?]|$)/.test(from) ? from : dashboard ?? '/', { replace: true });
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Log in failed.');
+      const returnToDashboard = dashboard && typeof from === 'string' &&
+        (from === dashboard || from.startsWith(dashboard + '/') || from.startsWith(dashboard + '?'));
+      navigate(returnToDashboard ? from : dashboard ?? '/', { replace: true });
+    } catch {
+      setError('Unable to log in. Check your email and password and try again.');
       setBusy(false);
     }
   }
