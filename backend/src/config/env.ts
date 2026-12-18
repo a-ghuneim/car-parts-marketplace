@@ -29,6 +29,7 @@ const databaseSchema = z.object({
 });
 
 const appSchema = z.object({
+  JWT_SECRET: z.string().trim().min(32),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: port.prefault("3001"),
   CORS_ALLOWED_ORIGINS: trustedOrigins,

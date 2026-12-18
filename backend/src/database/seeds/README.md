@@ -1,3 +1,23 @@
-# Optional seed files
+# Local marketplace demo
 
-Run `npm run seed:make -- example_data` to create a TypeScript seed here. The starter ships without sample accounts. Use seeds only for databases where you intend to load development fixtures.
+From the backend directory, configure the PostgreSQL connection in `.env` for a local development instance. Set `POSTGRES_DB` to a dedicated database such as `marketplace_demo` and create that database before running the commands below. The application and Knex use the same connection settings.
+
+```sh
+npm run migrate
+npm run seed
+npm run dev
+```
+
+**Reseeding a database whose name ends in `_demo` replaces all marketplace accounts, catalog records and orders in one transaction.** Other database names are accepted only when the marketplace tables are empty. Production mode rejects the seed.
+
+## Demo sign-in
+
+Use the application's login screen or `POST /api/auth/login` with an email below and the shared password `GarageDemo-Local42!`. These public credentials are for disposable local databases. The fixture stores a precomputed Argon2id hash compatible with the application's normal login flow.
+
+| Role | Email |
+| --- | --- |
+| Administrator | `admin@marketplace.test` |
+| Approved sellers | `seller1@marketplace.test` through `seller3@marketplace.test` |
+| Customers | `customer1@marketplace.test` through `customer5@marketplace.test` |
+
+The demo has eight categories, three makes and models, 21 compatible listings and five customer orders. New listings start with 24 units and used listings with four. Stored stock reflects the units in the seeded orders. Product images use the local marketplace icon as a placeholder.

@@ -116,7 +116,7 @@ The platform simplifies finding spare parts by providing product search, vehicle
 | Backend | Node.js, Express.js, TypeScript |
 | Database | PostgreSQL |
 | Query Builder | Knex.js |
-| Authentication | JWT and bcrypt |
+| Authentication | JWT and Argon2id |
 | Validation | Zod |
 | Environment | Docker |
 | Version Control | GitHub |

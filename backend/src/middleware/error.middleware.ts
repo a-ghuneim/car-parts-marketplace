@@ -28,6 +28,6 @@ export function errorHandler(error: unknown, _req: Request, res: Response, next:
     return;
   }
 
-  const { statusCode, message, details } = publicError(error);
-  res.status(statusCode).json({ error: { message, details } });
+  const { statusCode, message, details, code } = publicError(error);
+  res.status(statusCode).json({ error: { code, message, details } });
 }

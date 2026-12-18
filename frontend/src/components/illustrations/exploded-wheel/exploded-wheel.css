@@ -1,0 +1,31 @@
+.xw { width: 100%; height: auto; overflow: visible; touch-action: pan-y; }
+.xw :is(path, circle) { vector-effect: non-scaling-stroke; }
+
+.xw__axis { fill: none; stroke: currentColor; stroke-width: 2; stroke-dasharray: 30 8 8 8; }
+
+.xw-part { cursor: pointer; outline: none; }
+.xw-part__body { transition: transform var(--medium) var(--ease-seat); }
+.xw-part__leader { stroke: currentColor; stroke-width: 2; }
+.xw-part__label rect { fill: var(--brand); stroke: currentColor; stroke-width: 2; transition: fill var(--fast); }
+.xw-part__label text {
+  fill: currentColor;
+  font-size: 17px;
+  font-weight: 650;
+  transition: fill var(--fast);
+}
+.xw-part:is(:hover, :focus-visible) .xw-part__body { transform: translateY(-12px); }
+.xw-part:is(:hover, :focus-visible) .xw-part__label rect { fill: var(--solid); }
+.xw-part:is(:hover, :focus-visible) .xw-part__label text { fill: var(--on-solid); }
+.xw-part:focus-visible .xw-part__label rect { stroke: #fff; stroke-width: 4; }
+
+.tyre-text { fill: var(--metal-4); font-size: 30px; font-weight: 800; font-stretch: 125%; letter-spacing: 0.12em; }
+.tyre-text--size { font-size: 20px; font-weight: 600; letter-spacing: 0.08em; }
+
+/* On phones and tablets the list under the drawing carries the names */
+@media (max-width: 1023px) {
+  .xw { max-width: 720px; margin-inline: auto; }
+  .xw-part__label { display: none; }
+}
+@media (max-width: 639px) {
+  .xw :is(path, circle) { stroke-width: 1.2px; }
+}
