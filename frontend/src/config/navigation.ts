@@ -17,6 +17,7 @@ export const sellerNav: SidebarItem[] = [
 ];
 
 export const adminNav: SidebarItem[] = [
+  { to: '/admin/car-models', label: 'Vehicle models', icon: 'grid' },
   { to: '/admin/car-makes', label: 'Manufacturers', icon: 'grid' },
   { to: '/admin/sellers', label: 'Seller applications', icon: 'grid' },
   { to: '/admin', label: 'Overview', icon: 'grid', end: true },
