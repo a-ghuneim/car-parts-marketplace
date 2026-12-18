@@ -2,7 +2,8 @@ import { useCallback, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import PageTransition from '@/components/layout/PageTransition';
 import Sidebar from '@/components/layout/Sidebar';
-import { IconButton } from '@/components/ui';
+import { Button, IconButton } from '@/components/ui';
+import { useSession } from '@/context/Session';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useStoredFlag } from '@/hooks/useStoredFlag';
 import { cx } from '@/lib/cx';
@@ -17,6 +18,7 @@ interface DashboardLayoutProps {
 
 /** Seller and admin dashboards: sidebar, top bar and content area. */
 export default function DashboardLayout({ navItems, heading, user = { name: 'Guest' } }: DashboardLayoutProps) {
+  const { logout } = useSession();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [collapsed, setCollapsed] = useStoredFlag('partline.sidebar-collapsed');
   const wide = useMediaQuery('(min-width: 1024px)'); // same breakpoint as layouts.css
@@ -51,6 +53,7 @@ export default function DashboardLayout({ navItems, heading, user = { name: 'Gue
             <span className="dash__user-name">{user.name}</span>
             <span className="dash__avatar" aria-hidden="true">{user.name.charAt(0).toUpperCase()}</span>
           </span>
+          <Button size="sm" onClick={logout}>Log out</Button>
         </header>
 
         <main id="main" className="dash__content" tabIndex={-1}>
