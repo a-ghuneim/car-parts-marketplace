@@ -13,7 +13,8 @@ export default function CreateProduct(){
  const [used,setUsed]=useState(false),[rows,setRows]=useState<number[]>([]),next=useRef(0);
  const [photo,setPhoto]=useState<File|null>(null),[preview,setPreview]=useState('');
  const [message,setMessage]=useState(''),[busy,setBusy]=useState(false);
- useEffect(()=>{if(!photo){setPreview('');return;}const url=URL.createObjectURL(photo);setPreview(url);return ()=>URL.revokeObjectURL(url);},[photo]);
+ useEffect(()=>()=>{if(preview) URL.revokeObjectURL(preview);},[preview]);
+ function choosePhoto(file:File|null){setPhoto(file);setPreview(file?URL.createObjectURL(file):'');}
  async function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();const form=e.currentTarget,fields=new FormData(form);
   if(!photo||photo.size>5*1024*1024){setMessage('Choose a photograph under 5 MB.');return;}
@@ -23,7 +24,7 @@ export default function CreateProduct(){
   payload.set('data',JSON.stringify({name:fields.get('name'),description:fields.get('description'),part_number:fields.get('part_number')||null,
    category_id:Number(fields.get('category')),condition:used?'USED':'NEW',condition_notes:fields.get('notes')||null,stock:Number(fields.get('stock')),price:fields.get('price'),compatibilities}));
   payload.set('image',photo);setBusy(true);
-  try{await api.post('/products',payload);form.reset();setPhoto(null);setUsed(false);setRows([]);setMessage('Product created.');}
+  try{await api.post('/products',payload);form.reset();choosePhoto(null);setUsed(false);setRows([]);setMessage('Product created.');}
   catch(error){setMessage(error instanceof Error?error.message:'Product creation failed.');}finally{setBusy(false);}
  }
  return <form className="stack" onSubmit={submit}><h1>Create product</h1>
@@ -32,7 +33,7 @@ export default function CreateProduct(){
  <label>Condition <select value={used?'USED':'NEW'} onChange={e=>setUsed(e.target.value==='USED')}><option>NEW</option><option>USED</option></select></label>
  {used && <label>Condition notes<textarea name="notes" required/></label>}
  <Input label="Price" name="price" type="number" step=".01" min=".01" max="99999999.99" required/><Input label="Stock" name="stock" type="number" step="1" min="0" required/>
- <Input label={used?'Photograph of this used part':'Product photograph'} type="file" accept="image/jpeg,image/png,image/webp" required onChange={e=>setPhoto(e.target.files?.[0]??null)}/>
+ <Input label={used?'Photograph of this used part':'Product photograph'} type="file" accept="image/jpeg,image/png,image/webp" required onChange={e=>choosePhoto(e.target.files?.[0]??null)}/>
  {preview && <img src={preview} width={160} alt="Product preview"/>}
  {rows.map(id=><Compatibility key={id} remove={()=>setRows(rows.filter(row=>row!==id))}/>)}<Button onClick={()=>setRows([...rows,next.current++])}>Add compatible vehicle</Button>
  <Button type="submit" loading={busy}>Create product</Button><p role="status">{message}</p></form>;
