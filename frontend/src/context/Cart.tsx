@@ -18,7 +18,9 @@ function read(key:string):CartLine[]{
  try{const rows=JSON.parse(raw);return Array.isArray(rows)?merge(rows):[];}catch{return [];}
 }
 function useCartState(key:string|null){
- const [lines,setLines]=useState<CartLine[]>([]),[error,setError]=useState('');
+ const [snapshot,setSnapshot]=useState<{key:string|null;lines:CartLine[]}>({key:null,lines:[]});
+ const [error,setError]=useState('');
+ const lines=snapshot.key===key?snapshot.lines:[];
  useEffect(()=>{
   if(!key) return;
   function load(){
@@ -28,7 +30,7 @@ function useCartState(key:string|null){
       cart=merge([...cart,...read(guest)]);
       localStorage.setItem(key!,JSON.stringify(cart));localStorage.removeItem(guest);
     }
-    setLines(cart);
+    setSnapshot({key,lines:cart});
    }catch{setError('Cart storage is unavailable.');}
   }
   load();const listener=(event:StorageEvent)=>{if(event.key===key || event.key===null) load();};
@@ -36,7 +38,7 @@ function useCartState(key:string|null){
  },[key]);
  function change(update:(current:CartLine[])=>CartLine[]){
    if(!key) throw new Error('Cart is unavailable for this account.');
-   const next=update(read(key));localStorage.setItem(key,JSON.stringify(next));setLines(next);
+   const next=update(read(key));localStorage.setItem(key,JSON.stringify(next));setSnapshot({key,lines:next});
  }
  function quantity(id:number,value:number,stock:number,add:boolean){
    change(current=>{
@@ -57,6 +59,5 @@ export function CartProvider({children}:{children:ReactNode}){
  const {state}=useSession();
  const user=state.data?.user;
  const key=state.status!=='success'?null:!user?guest:user.role==='CUSTOMER'?prefix+'customer.'+user.id:null;
- return <CurrentCart key={key??'unavailable'} storageKey={key}>{children}</CurrentCart>;
+ return <CurrentCart storageKey={key}>{children}</CurrentCart>;
 }
-
