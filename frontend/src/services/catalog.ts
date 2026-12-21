@@ -6,7 +6,10 @@ export async function getCategories(signal: AbortSignal): Promise<Category[]> {
   return data.map(row=>({...row,slug:String(row.id),icon:null,subcategories:[]}));
 }
 
-export const getVehicles = (signal: AbortSignal) => api.get<VehicleMake[]>('/vehicles', { signal });
+export async function getVehicles(signal: AbortSignal): Promise<VehicleMake[]> {
+  const {data}=await api.get<{data:{id:number;name:string}[]}>('/car-makes',{signal});
+  return Promise.all(data.map(async make=>({...make,models:(await api.get<{data:{id:number;name:string}[]}>('/car-makes/'+make.id+'/models',{signal})).data})));
+}
 
 /** Shop page filtered to a category, or to one of its subcategories */
 export function categoryUrl(category: string, subcategory?: string) {

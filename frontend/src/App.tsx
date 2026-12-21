@@ -60,6 +60,7 @@ export default function App() {
             <Route index element={<Overview role="admin" />} />
             <Route path="products" element={<Placeholder title="Products" />} />
             <Route path="categories" element={<ReferenceManager />} />
+            <Route path="car-models" element={<ReferenceManager key="models" title="Vehicle models" path="/admin/car-models" description={false}/>} />
             <Route path="car-makes" element={<ReferenceManager key="makes" title="Manufacturers" path="/admin/car-makes" description={false}/>} />
             <Route path="orders" element={<Placeholder title="Orders" />} />
             <Route path="users" element={<AdminUsers />} />
