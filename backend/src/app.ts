@@ -19,6 +19,8 @@ import adminUsers from "./routes/adminUsers.js";
 
 import adminSellers from "./routes/adminSellers.js";
 
+import reference from "./routes/reference.js";
+
 const app = express();
 
 app.disable("x-powered-by");
@@ -46,6 +48,8 @@ app.use("/api/seller/profile", store);
 app.use("/api/admin/users", adminUsers);
 
 app.use("/api/admin/sellers", adminSellers);
+
+app.use("/api", reference);
 
 app.use((_req, _res, next) => {
   next(new AppError(404, "Route not found"));

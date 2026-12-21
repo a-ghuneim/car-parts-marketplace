@@ -1,7 +1,10 @@
 import { api } from '@/lib/api';
 import type { Category, VehicleMake } from '@/types/api';
 
-export const getCategories = (signal: AbortSignal) => api.get<Category[]>('/categories', { signal });
+export async function getCategories(signal: AbortSignal): Promise<Category[]> {
+  const {data}=await api.get<{data:{id:number;name:string}[]}>('/categories',{signal});
+  return data.map(row=>({...row,slug:String(row.id),icon:null,subcategories:[]}));
+}
 
 export const getVehicles = (signal: AbortSignal) => api.get<VehicleMake[]>('/vehicles', { signal });
 

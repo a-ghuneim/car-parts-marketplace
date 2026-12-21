@@ -15,6 +15,8 @@ import AdminUsers from '@/pages/AdminUsers';
 
 import AdminSellers from '@/pages/AdminSellers';
 
+import ReferenceManager from '@/pages/ReferenceManager';
+
 // Bigger pages download only when someone opens them
 const Home = lazy(() => import('@/pages/home/Home'));
 const Styleguide = lazy(() => import('@/pages/styleguide/Styleguide'));
@@ -57,7 +59,7 @@ export default function App() {
           <Route path="admin" element={<ProtectedLayout admin />}>
             <Route index element={<Overview role="admin" />} />
             <Route path="products" element={<Placeholder title="Products" />} />
-            <Route path="categories" element={<Placeholder title="Categories" />} />
+            <Route path="categories" element={<ReferenceManager />} />
             <Route path="orders" element={<Placeholder title="Orders" />} />
             <Route path="users" element={<AdminUsers />} />
             <Route path="sellers" element={<AdminSellers />} />
