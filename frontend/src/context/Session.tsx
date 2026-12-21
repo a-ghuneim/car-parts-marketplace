@@ -2,6 +2,8 @@ import { createContext, useContext, useState, type ReactNode } from 'react';
 import { useAsync } from '@/hooks/useAsync';
 import { api, ApiError, tokenKey } from '@/lib/api';
 
+import { useNavigate } from 'react-router-dom';
+
 interface Session {
   user: { name: string; role: 'ADMIN' | 'SELLER' | 'CUSTOMER' };
   seller_profile: { approval_status: string } | null;
@@ -27,6 +29,7 @@ async function loadSession(signal: AbortSignal) {
 }
 
 function useSessionValue(onChange: () => void) {
+  const navigate = useNavigate();
   const state = useAsync(loadSession);
   async function login(email: string, password: string) {
     const { data } = await api.post<{ data: Session & { access_token: string } }>('/auth/login', { email, password });
@@ -37,6 +40,7 @@ function useSessionValue(onChange: () => void) {
   function logout() {
     sessionStorage.removeItem(tokenKey);
     onChange();
+    navigate('/login', { replace: true });
   }
   return { state, login, logout };
 }
