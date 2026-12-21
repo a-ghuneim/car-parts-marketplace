@@ -7,7 +7,7 @@ import { errorHandler } from "./middleware/error.middleware.js";
 import { apiLimiter } from "./middleware/rate-limit.middleware.js";
 import { logRequest } from "./middleware/request-log.middleware.js";
 import { authenticate } from "./middleware/auth.middleware.js";
-import { requireApprovedSeller } from "./middleware/authorization.middleware.js";
+import { requireApprovedSeller, requireRole } from "./middleware/authorization.middleware.js";
 import healthRoutes from "./routes/health.routes.js";
 import usersRoutes from "./routes/users.routes.js";
 
@@ -27,6 +27,8 @@ app.use(cors({
 app.use("/api/health", healthRoutes);
 app.use("/api", apiLimiter, express.json({ limit: "16kb" }));
 app.use("/api/auth", usersRoutes);
+app.use("/api/admin", authenticate, requireRole("ADMIN"));
+app.use("/api/seller", authenticate, requireRole("SELLER"));
 app.post("/api/products", authenticate, requireApprovedSeller);
 
 app.use((_req, _res, next) => {
