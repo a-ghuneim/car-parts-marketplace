@@ -5,7 +5,7 @@ import { api, ApiError, tokenKey } from '@/lib/api';
 import { useNavigate } from 'react-router-dom';
 
 interface Session {
-  user: { name: string; role: 'ADMIN' | 'SELLER' | 'CUSTOMER' };
+  user: { id: number; name: string; email: string; phone: string | null; role: 'ADMIN' | 'SELLER' | 'CUSTOMER' };
   seller_profile: { approval_status: string } | null;
 }
 
