@@ -17,6 +17,7 @@ export const sellerNav: SidebarItem[] = [
 ];
 
 export const adminNav: SidebarItem[] = [
+  { to: '/admin/sellers', label: 'Seller applications', icon: 'grid' },
   { to: '/admin', label: 'Overview', icon: 'grid', end: true },
   { to: '/admin/products', label: 'Products', icon: 'box' },
   { to: '/admin/categories', label: 'Categories', icon: 'tag' },

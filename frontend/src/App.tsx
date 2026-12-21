@@ -13,6 +13,8 @@ import Store from '@/pages/Store';
 
 import AdminUsers from '@/pages/AdminUsers';
 
+import AdminSellers from '@/pages/AdminSellers';
+
 // Bigger pages download only when someone opens them
 const Home = lazy(() => import('@/pages/home/Home'));
 const Styleguide = lazy(() => import('@/pages/styleguide/Styleguide'));
@@ -58,6 +60,7 @@ export default function App() {
             <Route path="categories" element={<Placeholder title="Categories" />} />
             <Route path="orders" element={<Placeholder title="Orders" />} />
             <Route path="users" element={<AdminUsers />} />
+            <Route path="sellers" element={<AdminSellers />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>
