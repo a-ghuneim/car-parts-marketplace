@@ -9,6 +9,7 @@ export const mainNav: MainNavItem[] = [
 ];
 
 export const sellerNav: SidebarItem[] = [
+  { to: '/dashboard/listings/new', label: 'Create product', icon: 'box' },
   { to: '/dashboard', label: 'Overview', icon: 'grid', end: true },
   { to: '/dashboard/listings', label: 'My listings', icon: 'box' },
   { to: '/dashboard/orders', label: 'Orders', icon: 'receipt' },
