@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom';
 
 interface Session {
   user: { id: number; name: string; email: string; phone: string | null; role: 'ADMIN' | 'SELLER' | 'CUSTOMER' };
-  seller_profile: { approval_status: string } | null;
+  seller_profile: { store_name: string; location: string; phone: string; description: string | null; approval_status: string } | null;
 }
 
 export function dashboardPath(session: Session | null | undefined) {
