@@ -32,4 +32,7 @@ export function referenceRoutes(path:string,table:string,description=false){
   });
   return router;
 }
-export default referenceRoutes("categories","categories",true);
+const references = Router();
+references.use(referenceRoutes("categories","categories",true));
+references.use(referenceRoutes("car-makes","car_makes"));
+export default references;
