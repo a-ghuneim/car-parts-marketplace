@@ -26,6 +26,8 @@ import models from "./routes/models.js";
 
 import productCreate from "./routes/productCreate.js";
 
+import sellerProducts from "./routes/sellerProducts.js";
+
 const app = express();
 
 app.disable("x-powered-by");
@@ -59,6 +61,8 @@ app.use("/api", reference);
 app.use("/api", models);
 
 app.use("/api/products", productCreate);
+
+app.use("/api/seller/products", sellerProducts);
 
 app.use((_req, _res, next) => {
   next(new AppError(404, "Route not found"));

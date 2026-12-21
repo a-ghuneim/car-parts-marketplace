@@ -19,6 +19,8 @@ import ReferenceManager from '@/pages/ReferenceManager';
 
 import CreateProduct from '@/pages/CreateProduct';
 
+import SellerProducts from '@/pages/SellerProducts';
+
 // Bigger pages download only when someone opens them
 const Home = lazy(() => import('@/pages/home/Home'));
 const Styleguide = lazy(() => import('@/pages/styleguide/Styleguide'));
@@ -50,7 +52,7 @@ export default function App() {
           {/* Seller dashboard */}
           <Route path="dashboard" element={<ProtectedLayout />}>
             <Route index element={<Overview role="seller" />} />
-            <Route path="listings" element={<Placeholder title="My listings" />} />
+            <Route path="listings" element={<SellerProducts />} />
             <Route path="listings/new" element={<CreateProduct />} />
             <Route path="orders" element={<Placeholder title="Orders" />} />
             <Route path="messages" element={<Placeholder title="Messages" />} />
