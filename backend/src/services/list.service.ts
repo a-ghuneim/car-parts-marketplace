@@ -1,4 +1,5 @@
 import type { Knex } from "knex";
+
 export async function listPage(query: Knex.QueryBuilder, page: number, limit: number) {
   const count = await query.clone().clearSelect().clearOrder().count({ total: "*" }).first();
   const total = Number(count?.total ?? 0);
