@@ -2,31 +2,23 @@ import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import { env } from "./config/env.js";
+import { uploadDirectory } from "./config/uploads.js";
 import { AppError } from "./errors/AppError.js";
 import { errorHandler } from "./middleware/error.middleware.js";
 import { apiLimiter } from "./middleware/rate-limit.middleware.js";
 import { logRequest } from "./middleware/request-log.middleware.js";
 import { authenticate } from "./middleware/auth.middleware.js";
 import { requireRole } from "./middleware/authorization.middleware.js";
-import { uploads } from "./routes/productCreate.js";
+import accountRoutes from "./routes/account.routes.js";
+import adminSellersRoutes from "./routes/admin-sellers.routes.js";
+import adminUsersRoutes from "./routes/admin-users.routes.js";
 import healthRoutes from "./routes/health.routes.js";
+import modelsRoutes from "./routes/models.routes.js";
+import productsRoutes from "./routes/products.routes.js";
+import referenceRoutes from "./routes/reference.routes.js";
+import sellerProductsRoutes from "./routes/seller-products.routes.js";
+import sellerProfileRoutes from "./routes/seller-profile.routes.js";
 import usersRoutes from "./routes/users.routes.js";
-
-import account from "./routes/account.js";
-
-import store from "./routes/store.js";
-
-import adminUsers from "./routes/adminUsers.js";
-
-import adminSellers from "./routes/adminSellers.js";
-
-import reference from "./routes/reference.js";
-
-import models from "./routes/models.js";
-
-import productCreate from "./routes/productCreate.js";
-
-import sellerProducts from "./routes/sellerProducts.js";
 
 const app = express();
 
@@ -46,23 +38,18 @@ app.use("/api", apiLimiter, express.json({ limit: "16kb" }));
 app.use("/api/auth", usersRoutes);
 app.use("/api/admin", authenticate, requireRole("ADMIN"));
 app.use("/api/seller", authenticate, requireRole("SELLER"));
-app.use("/uploads", uploads);
-
-app.use("/api/users", account);
-
-app.use("/api/seller/profile", store);
-
-app.use("/api/admin/users", adminUsers);
-
-app.use("/api/admin/sellers", adminSellers);
-
-app.use("/api", reference);
-
-app.use("/api", models);
-
-app.use("/api/products", productCreate);
-
-app.use("/api/seller/products", sellerProducts);
+app.use("/uploads", express.static(uploadDirectory, {
+  index: false,
+  setHeaders: res => res.setHeader("Cross-Origin-Resource-Policy", "cross-origin"),
+}));
+app.use("/api/users", accountRoutes);
+app.use("/api/seller/profile", sellerProfileRoutes);
+app.use("/api/admin/users", adminUsersRoutes);
+app.use("/api/admin/sellers", adminSellersRoutes);
+app.use("/api", referenceRoutes);
+app.use("/api", modelsRoutes);
+app.use("/api/products", productsRoutes);
+app.use("/api/seller/products", sellerProductsRoutes);
 
 app.use((_req, _res, next) => {
   next(new AppError(404, "Route not found"));
