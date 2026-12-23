@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, Input } from '@/components/ui';
 import { dashboardPath, landingPath, useSession } from '@/context/Session';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { ApiError } from '@/lib/api';
 
 export default function Login() {
   usePageTitle('Log in');
@@ -34,8 +35,10 @@ export default function Login() {
       } else {
         navigate(landingPath(session), { replace: true });
       }
-    } catch {
-      setErrorMessage('Unable to log in. Check your email and password and try again.');
+    } catch (error) {
+      // A suspended account gets the server's own message; any other failure keeps the general one.
+      const suspended = error instanceof ApiError && error.code === 'ACCOUNT_SUSPENDED';
+      setErrorMessage(suspended ? error.message : 'Unable to log in. Check your email and password and try again.');
       setIsSubmitting(false);
     }
   }
