@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, Input } from '@/components/ui';
-import { useSession } from '@/context/Session';
+import { dashboardPath, landingPath, useSession } from '@/context/Session';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 export default function Login() {
@@ -21,7 +21,8 @@ export default function Login() {
     setIsSubmitting(true);
     setErrorMessage('');
     try {
-      const dashboard = await login(email, password);
+      const session = await login(email, password);
+      const dashboard = dashboardPath(session);
       const requestedPage = location.state?.from;
       // Return to the requested page only if it is part of this user's dashboard.
       if (dashboard && typeof requestedPage === 'string' && (
@@ -31,7 +32,7 @@ export default function Login() {
       )) {
         navigate(requestedPage, { replace: true });
       } else {
-        navigate(dashboard ?? '/', { replace: true });
+        navigate(landingPath(session), { replace: true });
       }
     } catch {
       setErrorMessage('Unable to log in. Check your email and password and try again.');
