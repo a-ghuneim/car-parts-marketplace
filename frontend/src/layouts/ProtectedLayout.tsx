@@ -1,7 +1,7 @@
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { Button, DataState } from '@/components/ui';
 import { adminNav, sellerNav } from '@/config/navigation';
-import { dashboardPath, useSession } from '@/context/Session';
+import { dashboardPath, storeStatusMessage, useSession } from '@/context/Session';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import DashboardLayout from './DashboardLayout';
 
@@ -25,19 +25,20 @@ export default function ProtectedLayout({ admin = false }: { admin?: boolean }) 
     return <Navigate to="/login" replace state={{ from: requestedPage }} />;
   }
 
-  const { user } = session.data;
+  const { user, seller_profile: store } = session.data;
   if (accessDenied) {
-    const needsApproval = !admin && user.role === 'SELLER';
-    const message = needsApproval
-      ? 'Seller approval is required to open this dashboard.'
-      : 'Your account does not have access to this dashboard.';
+    const sellerWaiting = !admin && user.role === 'SELLER';
 
     return (
       <main className="container page account-page">
         <section className="panel stack">
-          <h1>Access denied</h1>
-          <p>{message}</p>
-          <div className="row"><Button as={Link} to="/">Back to marketplace</Button></div>
+          <h1>{sellerWaiting ? 'Your store is not approved yet' : 'Access denied'}</h1>
+          <p>{sellerWaiting ? storeStatusMessage(store?.approval_status) : 'Your account does not have access to this dashboard.'}</p>
+          <div className="row">
+            {sellerWaiting
+              ? <Button as={Link} to="/sell">{store ? 'View store profile' : 'Create store profile'}</Button>
+              : <Button as={Link} to="/">Back to marketplace</Button>}
+          </div>
         </section>
       </main>
     );

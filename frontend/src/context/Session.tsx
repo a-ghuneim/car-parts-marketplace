@@ -30,6 +30,25 @@ export function dashboardPath(session: Session | null | undefined) {
   return null;
 }
 
+/** What a seller still has to do, or wait for, before the seller dashboard opens. */
+export function storeStatusMessage(approvalStatus: string | undefined) {
+  switch (approvalStatus) {
+    case 'PENDING':
+      return 'An administrator is reviewing your store. Your seller dashboard opens once it is approved.';
+    case 'REJECTED':
+      return 'An administrator rejected your store. Contact support if you think this is a mistake.';
+    case 'APPROVED':
+      return 'Your store is approved.';
+    default:
+      return 'Create your store profile. An administrator reviews it before you can start selling.';
+  }
+}
+
+/** Where to send someone after login: their dashboard, the store form for sellers not yet approved, or home. */
+export function landingPath(session: Session | null | undefined) {
+  return dashboardPath(session) ?? (session?.user.role === 'SELLER' ? '/sell' : '/');
+}
+
 async function loadSession(signal: AbortSignal) {
   try {
     const { data } = await api.get<{ data: Session }>('/auth/me', { signal });
@@ -54,7 +73,7 @@ function useSessionValue(onChange: () => void) {
       password,
     });
     onChange();
-    return dashboardPath(session);
+    return session;
   }
 
   async function logout() {

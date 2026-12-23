@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
 import { Button, DataState, Input, StatusBadge, Textarea } from '@/components/ui';
-import { useSession } from '@/context/Session';
+import { storeStatusMessage, useSession } from '@/context/Session';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { api } from '@/lib/api';
 
@@ -45,7 +45,7 @@ export default function Store({ dashboard = false }: { dashboard?: boolean }) {
       } else {
         await api.post('/seller/profile', storeDetails);
       }
-      setMessage('Store profile saved.');
+      setMessage(profile ? 'Store profile saved.' : 'Store profile sent. An administrator will review it.');
       session.reload();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Save failed.');
@@ -61,6 +61,7 @@ export default function Store({ dashboard = false }: { dashboard?: boolean }) {
           <h1>Store profile</h1>
           {profile && <StatusBadge status={profile.approval_status} />}
         </header>
+        {profile?.approval_status !== 'APPROVED' && <p className="lead">{storeStatusMessage(profile?.approval_status)}</p>}
         <form className={dashboard ? 'panel stack' : 'stack'} onSubmit={handleSave}>
           <Input label="Store name" name="store_name" defaultValue={profile?.store_name} required maxLength={150} />
           <Input label="Phone" name="phone" defaultValue={profile?.phone} required maxLength={20} />
