@@ -9,27 +9,45 @@ export default function Login() {
   const { login } = useSession();
   const navigate = useNavigate();
   const location = useLocation();
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  const [errorMessage, setErrorMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const fields = new FormData(event.currentTarget);
-    setBusy(true);
-    setError('');
+    const formData = new FormData(event.currentTarget);
+    const email = String(formData.get('email') ?? '');
+    const password = String(formData.get('password') ?? '');
+
+    setIsSubmitting(true);
+    setErrorMessage('');
     try {
-      const dashboard = await login(String(fields.get('email')), String(fields.get('password')));
-      const from = location.state?.from;
-      navigate(typeof from === 'string' && /^\/(admin|dashboard)([/?]|$)/.test(from) ? from : dashboard ?? '/', { replace: true });
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Log in failed.');
-      setBusy(false);
+      const dashboard = await login(email, password);
+      const requestedPage = location.state?.from;
+      // Return to the requested page only if it is part of this user's dashboard.
+      if (dashboard && typeof requestedPage === 'string' && (
+        requestedPage === dashboard ||
+        requestedPage.startsWith(dashboard + '/') ||
+        requestedPage.startsWith(dashboard + '?')
+      )) {
+        navigate(requestedPage, { replace: true });
+      } else {
+        navigate(dashboard ?? '/', { replace: true });
+      }
+    } catch {
+      setErrorMessage('Unable to log in. Check your email and password and try again.');
+      setIsSubmitting(false);
     }
   }
-  return <div className="container page stack"><h1>Log in</h1>
-    <form className="stack" style={{ maxWidth: '28rem' }} onSubmit={submit}>
-      <Input label="Email" name="email" type="email" autoComplete="username" required />
-      <Input label="Password" name="password" type="password" autoComplete="current-password" required />
-      {error && <p role="alert">{error}</p>}
-      <Button type="submit" loading={busy}>Log in</Button>
-    </form></div>;
+
+  return (
+    <div className="container page stack">
+      <h1>Log in</h1>
+      <form className="stack" style={{ maxWidth: '28rem' }} onSubmit={handleSubmit}>
+        <Input label="Email" name="email" type="email" autoComplete="username" required />
+        <Input label="Password" name="password" type="password" autoComplete="current-password" required />
+        {errorMessage && <p role="alert">{errorMessage}</p>}
+        <Button type="submit" loading={isSubmitting}>Log in</Button>
+      </form>
+    </div>
+  );
 }

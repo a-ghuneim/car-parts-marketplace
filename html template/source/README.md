@@ -2,6 +2,8 @@
 
 React 18, TypeScript (strict) and Vite.
 
+This folder holds the React source for the HTML preview. Start with [src/App.tsx](src/App.tsx) to find a page by its URL. The [marketplace frontend](../../frontend/README.md) has the working account, seller, and admin flows.
+
     npm install
     npm run dev        # http://localhost:5173, forwards /api to http://localhost:5000
     npm run typecheck

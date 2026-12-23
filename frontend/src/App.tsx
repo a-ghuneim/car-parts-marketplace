@@ -1,11 +1,19 @@
 import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
 import { lazy } from 'react';
 import { Route, Routes } from 'react-router-dom';
-import Register from '@/pages/Register';
-import Login from '@/pages/Login';
 import MarketplaceLayout from '@/layouts/MarketplaceLayout';
+import AdminSellers from '@/pages/AdminSellers';
+import AdminUsers from '@/pages/AdminUsers';
+import Cart from '@/pages/Cart';
+import CreateProduct from '@/pages/CreateProduct';
+import Login from '@/pages/Login';
 import NotFound from '@/pages/NotFound';
 import Placeholder from '@/pages/Placeholder';
+import Profile from '@/pages/Profile';
+import ReferenceManager from '@/pages/ReferenceManager';
+import Register from '@/pages/Register';
+import SellerProducts from '@/pages/SellerProducts';
+import Store from '@/pages/Store';
 
 // Bigger pages download only when someone opens them
 const Home = lazy(() => import('@/pages/home/Home'));
@@ -23,8 +31,9 @@ export default function App() {
             <Route index element={<Home />} />
             <Route path="shop" element={<Placeholder title="Shop parts" />} />
             <Route path="categories" element={<Placeholder title="Categories" />} />
-            <Route path="cart" element={<Placeholder title="Cart" />} />
-            <Route path="sell" element={<Placeholder title="Sell your parts" />} />
+            <Route path="cart" element={<Cart />} />
+            <Route path="sell" element={<Store />} />
+            <Route path="profile" element={<Profile />} />
             <Route path="login" element={<Login />} />
             <Route path="register" element={<Register />} />
             <Route path="help" element={<Placeholder title="Help centre" />} />
@@ -37,7 +46,8 @@ export default function App() {
           {/* Seller dashboard */}
           <Route path="dashboard" element={<ProtectedLayout />}>
             <Route index element={<Overview role="seller" />} />
-            <Route path="listings" element={<Placeholder title="My listings" />} />
+            <Route path="listings" element={<SellerProducts />} />
+            <Route path="listings/new" element={<CreateProduct />} />
             <Route path="orders" element={<Placeholder title="Orders" />} />
             <Route path="messages" element={<Placeholder title="Messages" />} />
             <Route path="settings" element={<Placeholder title="Settings" />} />
@@ -48,9 +58,18 @@ export default function App() {
           <Route path="admin" element={<ProtectedLayout admin />}>
             <Route index element={<Overview role="admin" />} />
             <Route path="products" element={<Placeholder title="Products" />} />
-            <Route path="categories" element={<Placeholder title="Categories" />} />
+            <Route path="categories" element={<ReferenceManager />} />
+            <Route
+              path="car-models"
+              element={<ReferenceManager key="models" title="Vehicle models" path="/admin/car-models" description={false} />}
+            />
+            <Route
+              path="car-makes"
+              element={<ReferenceManager key="makes" title="Manufacturers" path="/admin/car-makes" description={false} />}
+            />
             <Route path="orders" element={<Placeholder title="Orders" />} />
-            <Route path="users" element={<Placeholder title="Users" />} />
+            <Route path="users" element={<AdminUsers />} />
+            <Route path="sellers" element={<AdminSellers />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>

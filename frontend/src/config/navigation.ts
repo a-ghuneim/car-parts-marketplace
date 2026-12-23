@@ -9,6 +9,7 @@ export const mainNav: MainNavItem[] = [
 ];
 
 export const sellerNav: SidebarItem[] = [
+  { to: '/dashboard/listings/new', label: 'Create product', icon: 'box' },
   { to: '/dashboard', label: 'Overview', icon: 'grid', end: true },
   { to: '/dashboard/listings', label: 'My listings', icon: 'box' },
   { to: '/dashboard/orders', label: 'Orders', icon: 'receipt' },
@@ -17,6 +18,9 @@ export const sellerNav: SidebarItem[] = [
 ];
 
 export const adminNav: SidebarItem[] = [
+  { to: '/admin/car-models', label: 'Vehicle models', icon: 'grid' },
+  { to: '/admin/car-makes', label: 'Manufacturers', icon: 'grid' },
+  { to: '/admin/sellers', label: 'Seller applications', icon: 'grid' },
   { to: '/admin', label: 'Overview', icon: 'grid', end: true },
   { to: '/admin/products', label: 'Products', icon: 'box' },
   { to: '/admin/categories', label: 'Categories', icon: 'tag' },

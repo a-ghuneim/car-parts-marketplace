@@ -13,7 +13,7 @@ export interface Category extends Subcategory {
   subcategories: Subcategory[];
 }
 
-/** GET /api/vehicles */
+/** The catalog service combines GET /api/car-makes and GET /api/car-makes/:id/models. */
 export interface VehicleMake {
   id: number;
   name: string;

@@ -135,6 +135,13 @@ const glyphs = {
       <circle className="g-fill" cx="39" cy="32" r="5" />
     </>
   ),
+  radiator: (
+    <>
+      <path className="g-fill" d="M7 3h8v5H7zM7 8h8v48H7a3 3 0 0 1-3-3V11a3 3 0 0 1 3-3zM49 8h8a3 3 0 0 1 3 3v42a3 3 0 0 1-3 3h-8zM15 12h34v40H15zM52 56h6v6h-6z" />
+      <path className="g-cut" style={{ strokeWidth: 1.25 }} d="M15 12v40M49 12v40" />
+      <path className="g-cut" d="M20 17v30M25 17v30M30 17v30M35 17v30M40 17v30M45 17v30" />
+    </>
+  ),
   filter: (
     <>
       <path className="g-fill" d="M22 5h20v7H22zM16 14h32v38a5 5 0 0 1-5 5H21a5 5 0 0 1-5-5z" />

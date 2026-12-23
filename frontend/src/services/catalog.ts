@@ -1,9 +1,46 @@
 import { api } from '@/lib/api';
 import type { Category, VehicleMake } from '@/types/api';
 
-export const getCategories = (signal: AbortSignal) => api.get<Category[]>('/categories', { signal });
+interface CatalogEntry {
+  id: number;
+  name: string;
+}
 
-export const getVehicles = (signal: AbortSignal) => api.get<VehicleMake[]>('/vehicles', { signal });
+// The API has no icon field, so each category name maps to a drawing in PartGlyph.tsx.
+// Names not listed here show the default nut.
+const categoryIcons: Record<string, string> = {
+  bodywork: 'door',
+  brakes: 'disc',
+  cooling: 'radiator',
+  electrical: 'battery',
+  filters: 'filter',
+  lighting: 'headlight',
+  suspension: 'shock',
+  wheels: 'rim',
+};
+
+const categoryIcon = (name: string) => categoryIcons[name.trim().toLowerCase()] ?? null;
+
+export async function getCategories(signal: AbortSignal): Promise<Category[]> {
+  const { data } = await api.get<{ data: CatalogEntry[] }>('/categories', { signal });
+  return data.map((category) => ({
+    ...category,
+    slug: String(category.id),
+    icon: categoryIcon(category.name),
+    subcategories: [],
+  }));
+}
+
+export async function getVehicles(signal: AbortSignal): Promise<VehicleMake[]> {
+  const { data: makes } = await api.get<{ data: CatalogEntry[] }>('/car-makes', { signal });
+  const makesWithModels = makes.map(async (make) => {
+    const { data: models } = await api.get<{ data: CatalogEntry[] }>(`/car-makes/${make.id}/models`, { signal });
+    return { ...make, models };
+  });
+
+  // Start the model requests together so the picker can load sooner.
+  return Promise.all(makesWithModels);
+}
 
 /** Shop page filtered to a category, or to one of its subcategories */
 export function categoryUrl(category: string, subcategory?: string) {

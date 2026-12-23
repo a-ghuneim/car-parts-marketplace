@@ -10,9 +10,13 @@ import {
   type UserRecord,
 } from "../types/users.js";
 import type {
+  AdminUserFilters,
   LoginInput,
   RegistrationInput,
+  UpdateAccountInput,
+  UpdateUserStatusInput,
 } from "../validators/users.validator.js";
+import { listPage } from "./pagination.service.js";
 
 export async function createUser({
   name,
@@ -108,4 +112,46 @@ export async function getSession(userId: number) {
       ? { ...profile, approval_status: profile.approval_status.toUpperCase() }
       : null,
   };
+}
+
+export async function updateUserAccount(userId: number, input: UpdateAccountInput) {
+  await db("users").where({ id: userId }).update(input);
+  const { user } = await getSession(userId);
+  return user;
+}
+
+const adminUserFields = ["id", "name", "phone", "email", "role", "status"] as const;
+type AdminUser = Pick<UserRecord, typeof adminUserFields[number]>;
+
+function formatAdminUser(user: AdminUser) {
+  return { ...user, role: user.role.toUpperCase(), status: user.status.toUpperCase() };
+}
+
+export async function listAdminUsers({ search, role, status, page, limit }: AdminUserFilters) {
+  const query = db<UserRecord>("users").select(...adminUserFields).orderBy("id");
+
+  if (search) {
+    const pattern = `%${search}%`;
+    query.where(builder => builder.whereILike("name", pattern).orWhereILike("email", pattern));
+  }
+  if (role) {
+    query.where("role", role.toLowerCase());
+  }
+  if (status) {
+    query.where("status", status.toLowerCase());
+  }
+
+  const result = await listPage(query, page, limit);
+  return { ...result, data: result.data.map(formatAdminUser) };
+}
+
+export async function setUserStatus(userId: number, { status }: UpdateUserStatusInput) {
+  const [user] = await db("users")
+    .where({ id: userId })
+    .whereIn("role", ["seller", "customer"])
+    .update({ status: status.toLowerCase() })
+    .returning([...adminUserFields]);
+
+  if (!user) throw new AppError(404, "Account unavailable for status changes");
+  return formatAdminUser(user);
 }

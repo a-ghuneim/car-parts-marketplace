@@ -35,19 +35,44 @@ function buildUrl(path: string, params: Params = {}) {
   return `${BASE_URL}${path}${search ? `?${search}` : ''}`;
 }
 
+type ErrorDetails = { field: string; message: string }[] | Record<string, unknown>;
+
+function readFieldErrors(details: ErrorDetails): Record<string, string> {
+  if (Array.isArray(details)) {
+    return Object.fromEntries(details.map(({ field, message }) => [field, message]));
+  }
+
+  const entries = Object.entries(details).map(([field, value]) => {
+    const message = Array.isArray(value) ? value[0] : value;
+    return [field, String(message)];
+  });
+  return Object.fromEntries(entries);
+}
+
 async function request<T>(method: string, path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
   const token = sessionStorage.getItem(tokenKey);
   let response: Response;
   try {
+    const headers = new Headers();
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+
+    let requestBody: FormData | string | undefined;
+    if (body instanceof FormData) {
+      // The browser sets the multipart header, including the file boundary.
+      requestBody = body;
+    } else if (body !== undefined) {
+      headers.set('Content-Type', 'application/json');
+      requestBody = JSON.stringify(body);
+    }
+
     response = await fetch(buildUrl(path, options.params), {
       method,
       signal: options.signal,
-      credentials: 'include',
-      headers: {
-        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      credentials: 'omit',
+      headers,
+      body: requestBody,
     });
   } catch (cause) {
     if (cause instanceof DOMException && cause.name === 'AbortError') throw cause;
@@ -58,10 +83,12 @@ async function request<T>(method: string, path: string, body?: unknown, options:
   const payload = await response.json().catch(() => null);
 
   if (!response.ok) {
-    const fallback = response.status >= 500 ? 'The server had a problem. Try again in a moment.' : 'The request was not accepted.';
-    throw new ApiError(payload?.error?.message ?? payload?.message ?? fallback, response.status, Object.fromEntries(
-      Object.entries(payload?.error?.details ?? payload?.errors ?? {}).map(([key, value]) => [key, String(Array.isArray(value) ? value[0] : value)])
-    ));
+    const fallback = response.status >= 500
+      ? 'The server had a problem. Try again in a moment.'
+      : 'The request was not accepted.';
+    const message = payload?.error?.message ?? payload?.message ?? fallback;
+    const details = payload?.error?.details ?? payload?.errors ?? {};
+    throw new ApiError(message, response.status, readFieldErrors(details));
   }
   if (payload === null) throw new ApiError('The server sent an answer this page cannot read.', response.status);
   return payload as T;
