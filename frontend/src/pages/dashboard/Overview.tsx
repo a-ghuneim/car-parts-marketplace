@@ -1,65 +1,88 @@
 import { useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { DataState, Icon, Skeleton, Table, type IconName } from '@/components/ui';
+import { DataState, Icon, Skeleton, type IconName } from '@/components/ui';
 import { useAsync } from '@/hooks/useAsync';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { money } from '@/lib/format';
-import { getOverview } from '@/services/dashboard';
-import type { DashboardRole, OrderStatus, RecentOrder } from '@/types/api';
-import WeekChart from './WeekChart';
+import { getAdminDashboard, getSellerDashboard } from '@/services/dashboard';
+import type { AdminDashboard, DashboardRole, SellerDashboard } from '@/types/api';
 import './overview.css';
 
-interface TaskType {
-  /** Key in the `counts` object the API sends */
-  count: string;
+interface Stat {
+  label: string;
+  value: string;
+}
+
+interface Task {
+  total: number;
   one: string;
   many: string;
   to: string;
   icon: IconName;
 }
 
-const TASKS: Record<DashboardRole, TaskType[]> = {
-  seller: [
-    { count: 'ordersToShip', one: 'order to ship', many: 'orders to ship', to: '/dashboard/orders', icon: 'box' },
-    { count: 'unreadMessages', one: 'message to answer', many: 'messages to answer', to: '/dashboard/messages', icon: 'chat' },
-    { count: 'outOfStock', one: 'listing out of stock', many: 'listings out of stock', to: '/dashboard/listings', icon: 'alert' },
-  ],
-  admin: [
-    { count: 'listingsToApprove', one: 'listing to approve', many: 'listings to approve', to: '/admin/products', icon: 'box' },
-    { count: 'sellersToVerify', one: 'seller to verify', many: 'sellers to verify', to: '/admin/users', icon: 'users' },
-    { count: 'emptyCategories', one: 'category without parts', many: 'categories without parts', to: '/admin/categories', icon: 'tag' },
-  ],
-};
+interface OverviewData {
+  stats: Stat[];
+  tasks: Task[];
+}
 
-const STATUS: Record<OrderStatus, { label: string; icon: IconName }> = {
-  pending: { label: 'To ship', icon: 'box' },
-  shipped: { label: 'Shipped', icon: 'receipt' },
-  delivered: { label: 'Delivered', icon: 'check' },
-  cancelled: { label: 'Cancelled', icon: 'close' },
-};
+const count = (value: number) => value.toLocaleString('en-US');
 
-/** A status this page does not know yet is shown as it is in the database */
-const statusOf = (order: RecentOrder) => STATUS[order.status] ?? { label: order.status, icon: 'receipt' };
+function sellerOverview(d: SellerDashboard): OverviewData {
+  return {
+    stats: [
+      { label: 'Listings', value: count(d.product_count) },
+      { label: 'Orders to confirm', value: count(d.pending_order_count) },
+      { label: 'Delivered sales', value: money(Number(d.delivered_sales_total)) },
+    ],
+    tasks: [
+      { total: d.pending_order_count, one: 'order to confirm', many: 'orders to confirm', to: '/dashboard/orders', icon: 'box' },
+      { total: d.out_of_stock_count, one: 'listing out of stock', many: 'listings out of stock', to: '/dashboard/listings', icon: 'alert' },
+      { total: d.low_stock_count, one: 'listing low on stock', many: 'listings low on stock', to: '/dashboard/listings', icon: 'alert' },
+    ],
+  };
+}
+
+function adminOverview(d: AdminDashboard): OverviewData {
+  return {
+    stats: [
+      { label: 'Users', value: count(d.user_count) },
+      { label: 'Sellers', value: count(d.seller_count) },
+      { label: 'Live listings', value: count(d.active_listing_count) },
+      { label: 'Orders', value: count(d.order_count) },
+    ],
+    tasks: [
+      { total: d.pending_seller_count, one: 'seller to review', many: 'sellers to review', to: '/admin/sellers', icon: 'users' },
+    ],
+  };
+}
 
 export default function Overview({ role }: { role: DashboardRole }) {
   usePageTitle('Overview');
-  const load = useCallback((signal: AbortSignal) => getOverview(role, signal), [role]);
+  const load = useCallback(
+    async (signal: AbortSignal) =>
+      role === 'seller' ? sellerOverview(await getSellerDashboard(signal)) : adminOverview(await getAdminDashboard(signal)),
+    [role],
+  );
   const overview = useAsync(load);
 
   return (
     <div className="stack stack--lg">
       <h1>Overview</h1>
       <DataState state={overview} onRetry={overview.reload} skeleton={<OverviewSkeleton />}>
-        {({ counts, week, recentOrders }) => (
+        {({ stats, tasks }) => (
           <div className="overview">
-            <section className="panel overview__week">
-              <WeekChart days={week} />
+            <section className="panel overview__stats" aria-label="Totals">
+              <dl>
+                {stats.map((stat) => (
+                  <div key={stat.label} className="stat">
+                    <dt>{stat.label}</dt>
+                    <dd>{stat.value}</dd>
+                  </div>
+                ))}
+              </dl>
             </section>
-            <TaskList types={TASKS[role]} counts={counts} />
-            <section className="panel overview__orders">
-              <h2>Recent orders</h2>
-              {recentOrders.length > 0 ? <OrdersTable orders={recentOrders} /> : <p className="overview__none">No orders yet. New orders will show up here.</p>}
-            </section>
+            <TaskList tasks={tasks} />
           </div>
         )}
       </DataState>
@@ -67,19 +90,16 @@ export default function Overview({ role }: { role: DashboardRole }) {
   );
 }
 
-function TaskList({ types, counts }: { types: TaskType[]; counts: Record<string, number> }) {
-  const tasks = types.flatMap((type) => {
-    const total = counts[type.count] ?? 0;
-    return total > 0 ? [{ ...type, total }] : [];
-  });
+function TaskList({ tasks }: { tasks: Task[] }) {
+  const waiting = tasks.filter((task) => task.total > 0);
 
   return (
     <section className="overview__tasks on-ink">
       <h2>Waiting for you</h2>
-      {tasks.length === 0 && <p>Nothing right now.</p>}
+      {waiting.length === 0 && <p>Nothing right now.</p>}
       <ul>
-        {tasks.map((task) => (
-          <li key={task.count}>
+        {waiting.map((task) => (
+          <li key={task.one}>
             <Link to={task.to} className="task">
               <span className="task__count">{task.total}</span>
               <span className="task__text">{task.total === 1 ? task.one : task.many}</span>
@@ -92,30 +112,11 @@ function TaskList({ types, counts }: { types: TaskType[]; counts: Record<string,
   );
 }
 
-function OrdersTable({ orders }: { orders: RecentOrder[] }) {
-  return (
-    <Table label="Recent orders" className="orders" rows={orders} rowKey={order => order.id}
-      columns={[
-        { label: 'Order', cell: order => `#${order.id}` },
-        { label: 'Part', className: 'orders__part', cell: order => order.part },
-        { label: 'Fits', cell: order => order.car ?? 'Any car' },
-        { label: 'Status', cell: order => (
-          <span className={`status status--${order.status}`}>
-            <Icon name={statusOf(order).icon} size={16} />{statusOf(order).label}
-          </span>
-        ) },
-        { label: 'Total', className: 'orders__total', cell: order => money(order.total) },
-      ]}
-    />
-  );
-}
-
 function OverviewSkeleton() {
   return (
     <div className="overview">
-      <div className="panel overview__week stack"><Skeleton width="40%" height={28} /><Skeleton height={248} /></div>
-      <div className="panel stack"><Skeleton width="60%" height={28} /><Skeleton height={72} /><Skeleton height={72} /><Skeleton height={72} /></div>
-      <div className="panel overview__orders stack"><Skeleton width="30%" height={28} /><Skeleton height={200} /></div>
+      <div className="panel overview__stats stack"><Skeleton width="30%" height={20} /><Skeleton height={56} /><Skeleton height={56} /></div>
+      <div className="panel stack"><Skeleton width="60%" height={28} /><Skeleton height={72} /><Skeleton height={72} /></div>
     </div>
   );
 }
