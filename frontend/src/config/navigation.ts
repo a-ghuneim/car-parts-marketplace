@@ -13,7 +13,6 @@ export const sellerNav: SidebarItem[] = [
   { to: '/dashboard', label: 'Overview', icon: 'grid', end: true },
   { to: '/dashboard/listings', label: 'My listings', icon: 'box' },
   { to: '/dashboard/orders', label: 'Orders', icon: 'receipt' },
-  { to: '/dashboard/messages', label: 'Messages', icon: 'chat' },
   { to: '/dashboard/settings', label: 'Settings', icon: 'settings' },
 ];
 

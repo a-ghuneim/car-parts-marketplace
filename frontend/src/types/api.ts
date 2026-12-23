@@ -21,27 +21,22 @@ export interface VehicleMake {
 }
 
 export type DashboardRole = 'seller' | 'admin';
-export type OrderStatus = 'pending' | 'shipped' | 'delivered' | 'cancelled';
 
-export interface DayTotal {
-  /** YYYY-MM-DD */
-  date: string;
-  sales: number;
-  orders: number;
+/** GET /api/seller/dashboard (docs/API.md section 11) */
+export interface SellerDashboard {
+  product_count: number;
+  low_stock_count: number;
+  out_of_stock_count: number;
+  pending_order_count: number;
+  /** Decimal string, such as "820.00" */
+  delivered_sales_total: string;
 }
 
-export interface RecentOrder {
-  id: number;
-  part: string;
-  car: string | null;
-  total: number;
-  status: OrderStatus;
-}
-
-/** GET /api/dashboard/seller and GET /api/dashboard/admin */
-export interface DashboardOverview {
-  /** Things waiting for this person, by name. Which names each role uses is set in Overview.tsx. */
-  counts: Record<string, number>;
-  week: DayTotal[];
-  recentOrders: RecentOrder[];
+/** GET /api/admin/dashboard (docs/API.md section 11) */
+export interface AdminDashboard {
+  user_count: number;
+  seller_count: number;
+  pending_seller_count: number;
+  active_listing_count: number;
+  order_count: number;
 }

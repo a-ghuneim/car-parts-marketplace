@@ -48,7 +48,7 @@ export default function Store() {
   }
 
   return (
-    <main className="container page stack">
+    <section className="container page stack">
       <h1>Store profile</h1>
       <p>{profile?.approval_status}</p>
 
@@ -61,6 +61,6 @@ export default function Store() {
       </form>
 
       <p role="status">{message}</p>
-    </main>
+    </section>
   );
 }
