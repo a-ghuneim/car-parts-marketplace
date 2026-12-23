@@ -12,6 +12,8 @@ export class ApiError extends Error {
     readonly status: number,
     /** Validation messages by field name, ready to pass to an input's `error` prop */
     readonly fields: Record<string, string> = {},
+    /** The server's error code, such as ACCOUNT_SUSPENDED, when it sends one */
+    readonly code?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -86,7 +88,7 @@ async function request<T>(method: string, path: string, body?: unknown, options:
       : 'The request was not accepted.';
     const message = payload?.error?.message ?? payload?.message ?? fallback;
     const details = payload?.error?.details ?? payload?.errors ?? {};
-    throw new ApiError(message, response.status, readFieldErrors(details));
+    throw new ApiError(message, response.status, readFieldErrors(details), payload?.error?.code);
   }
   if (payload === null) throw new ApiError('The server sent an answer this page cannot read.', response.status);
   return payload as T;
