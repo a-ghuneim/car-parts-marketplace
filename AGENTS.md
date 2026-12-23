@@ -4,12 +4,14 @@ Keep this codebase approachable for a developer learning TypeScript, React, or E
 
 ## Backend
 
-The Express backend follows the structure of the library management API reference project. Use this request flow for new and existing endpoints.
+The Express backend separates routes, validation, controllers, and services. Use this request flow for new and existing endpoints.
 
 1. Register the router in `backend/src/app.ts`. In `backend/src/routes`, use `*.routes.ts` files to declare the HTTP method, URL, middleware, and controller. Keep authentication and role checks in the existing middleware chain.
 2. Define input rules in `backend/src/validators/*.validator.ts` using Zod. Use the existing validation middleware for bodies, route parameters, and query strings. It passes parsed values to controllers through `res.locals.body`, `res.locals.params`, and `res.locals.query`.
 3. In `backend/src/controllers/*.controller.ts`, read the request, call the service, and send the response. Pass the service the values it needs.
 4. In `backend/src/services/*.service.ts`, write the business rules, Knex queries, and transactions. Reuse the pagination service, `AppError`, and centralized error middleware where they fit.
+
+For an example in this repository, follow `GET /api/seller/products` from the [router mount](backend/src/app.ts) to the [seller products route](backend/src/routes/seller-products.routes.ts). The route checks seller approval and validates filters with the [product schema](backend/src/validators/products.validator.ts). The [controller](backend/src/controllers/products.controller.ts) passes those filters to the [service](backend/src/services/products.service.ts), which queries and paginates the seller's listings.
 
 Use `backend/src/types` for shared types, `backend/src/config` for configuration, and `backend/src/database` for migrations and demo seeds. Backend relative TypeScript imports use `.js` extensions for Node's ES module runtime. Preserve existing endpoint URLs, response formats, validation, and database behavior unless the task calls for a change. See the [backend guide](backend/README.md) and [API contract](docs/API.md).
 

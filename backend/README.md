@@ -13,7 +13,7 @@ See the [demo database setup](src/database/seeds/README.md) for sample data and 
 
 ## Follow a request through the code
 
-The backend follows the same request flow as the library management Express project. [`src/index.ts`](src/index.ts) starts the server, and [`src/app.ts`](src/app.ts) mounts each router.
+[`src/index.ts`](src/index.ts) starts the server, and [`src/app.ts`](src/app.ts) mounts each router. Follow `GET /api/seller/products` through these files to see how the backend handles a request.
 
 1. The route declares the HTTP method, URL, and middleware. For `GET /api/seller/products`, the [seller products route](src/routes/seller-products.routes.ts) checks seller approval and validates the query using the [product validator](src/validators/products.validator.ts).
 2. The [products controller](src/controllers/products.controller.ts) reads the validated filters, calls the service, and sends the JSON response.
