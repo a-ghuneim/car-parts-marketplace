@@ -21,3 +21,13 @@ Use the application's login screen with an email below and the shared password `
 | Customers | `customer1@marketplace.test` through `customer5@marketplace.test` |
 
 The demo has eight categories, three makes and models, 21 compatible listings and five customer orders. New listings start with 24 units and used listings with four. Stored stock reflects the units in the seeded orders. Product images use the local marketplace icon as a placeholder.
+
+## Seed only the local administrator
+
+After running the migrations, run this command from `backend` to add `admin.local@marketplace.test` alongside existing data.
+
+```sh
+npm run seed -- --specific 02_local_admin.ts
+```
+
+Sign in with the password in your local Postman login JSON. The seed stores its Argon2id hash. Rerunning it preserves an existing active administrator's password. The seed requires a local database outside production.
