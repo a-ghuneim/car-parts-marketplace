@@ -2,7 +2,12 @@ import { useState, type CSSProperties } from 'react';
 import { SegmentedControl } from '@/components/ui';
 import { cx } from '@/lib/cx';
 import { money } from '@/lib/format';
-import type { DayTotal } from '@/types/api';
+
+interface DayTotal {
+  date: string;
+  sales: number;
+  orders: number;
+}
 
 type Metric = 'sales' | 'orders';
 

@@ -10,6 +10,7 @@ import { springPanel } from '@/lib/motion';
 import { dashboardPath, useSession } from '@/context/Session';
 import Brand from './Brand';
 import CategoryMenu from './CategoryMenu';
+import LogoutButton from './LogoutButton';
 import MobileMenu from './MobileMenu';
 import NutRail from './NutRail';
 import SearchForm from './SearchForm';
@@ -24,7 +25,7 @@ interface NavbarProps {
 }
 
 export default function Navbar({ cartCount = 0 }: NavbarProps) {
-  const { state, logout } = useSession();
+  const { state } = useSession();
   const user = state.data?.user;
   const dashboard = dashboardPath(state.data);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
@@ -104,9 +105,15 @@ export default function Navbar({ cartCount = 0 }: NavbarProps) {
 
         <div className="navbar__account">
           {user ? (
-            <>{dashboard && <Link to={dashboard} className="navbar__link" data-rail>
-              <Icon name="user" size={18} /> {user.name}
-            </Link>}<Link to="/profile">Profile</Link><Button variant="dark" size="sm" onClick={logout}>Log out</Button></>
+            <>
+              {dashboard && (
+                <Link to={dashboard} className="navbar__link" data-rail>
+                  <Icon name="user" size={18} /> {user.name}
+                </Link>
+              )}
+              <Link to="/profile">Profile</Link>
+              <LogoutButton variant="dark" size="sm" />
+            </>
           ) : (
             <>
               <NavLink to="/login" className="navbar__link" data-rail>Log in</NavLink>

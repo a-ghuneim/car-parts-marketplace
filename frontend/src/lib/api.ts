@@ -4,7 +4,6 @@
  *   const parts = await api.get<Part[]>('/parts', { params: { category: slug }, signal });
  *   await api.post<Part>('/parts', { name, price });
  */
-export const tokenKey = 'partline.access-token';
 const BASE_URL = import.meta.env.VITE_API_URL ?? '/api';
 
 export class ApiError extends Error {
@@ -50,12 +49,11 @@ function readFieldErrors(details: ErrorDetails): Record<string, string> {
 }
 
 async function request<T>(method: string, path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
-  const token = sessionStorage.getItem(tokenKey);
   let response: Response;
   try {
     const headers = new Headers();
-    if (token) {
-      headers.set('Authorization', `Bearer ${token}`);
+    if (method !== 'GET') {
+      headers.set('X-CSRF-Protection', '1');
     }
 
     let requestBody: FormData | string | undefined;
@@ -70,7 +68,7 @@ async function request<T>(method: string, path: string, body?: unknown, options:
     response = await fetch(buildUrl(path, options.params), {
       method,
       signal: options.signal,
-      credentials: 'omit',
+      credentials: 'include',
       headers,
       body: requestBody,
     });

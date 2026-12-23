@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { jwtVerify } from "jose";
+import { sessionCookieName } from "../config/auth.js";
 import db from "../config/database.js";
 import { env } from "../config/env.js";
 import { AppError } from "../errors/AppError.js";
@@ -8,14 +9,14 @@ import { publicRoles, type UserRecord } from "../types/users.js";
 
 const key = new TextEncoder().encode(env.JWT_SECRET);
 
-function unauthorized(res: Response): never {
-  res.set("WWW-Authenticate", "Bearer");
+function unauthorized(): never {
   throw new AppError(401, "Authentication required");
 }
 
 export async function authenticate(req: Request, res: Response, next: NextFunction): Promise<void> {
-  const token = /^Bearer +([^\s]+)$/i.exec(req.get("Authorization") ?? "")?.[1];
-  if (!token) unauthorized(res);
+  res.set("Cache-Control", "no-store");
+  const token = req.cookies[sessionCookieName];
+  if (typeof token !== "string" || !token) unauthorized();
 
   let subject: string | undefined;
   try {
@@ -25,18 +26,18 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
     });
     subject = payload.sub;
   } catch {
-    unauthorized(res);
+    unauthorized();
   }
 
   if (typeof subject !== "string" || !/^[1-9]\d*$/.test(subject) || Number(subject) > 2147483647) {
-    unauthorized(res);
+    unauthorized();
   }
 
   const account = await db<UserRecord>("users")
     .select("id", "role", "status")
     .where("id", subject)
     .first();
-  if (!account) unauthorized(res);
+  if (!account) unauthorized();
   if (account.status !== "active") throw new AppError(403, "Account is not active");
 
   req.user = { id: account.id, role: publicRoles[account.role], status: "ACTIVE" };

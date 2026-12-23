@@ -11,6 +11,8 @@ The backend runs on Node.js 24 or later and stores marketplace data in PostgreSQ
 
 See the [demo database setup](src/database/seeds/README.md) for sample data and sign-in accounts.
 
+Login sets the HTTP-only `partline_session` cookie. Use a cookie jar and send `X-CSRF-Protection: 1` on write requests when testing the API from a command-line client. The Vite development proxy and the live frontend's API client handle this for browser requests. See the [authentication contract](../docs/API.md#2-authentication-and-authorization).
+
 ## Follow a request through the code
 
 [`src/index.ts`](src/index.ts) starts the server, and [`src/app.ts`](src/app.ts) mounts each router. Follow `GET /api/seller/products` through these files to see how the backend handles a request.

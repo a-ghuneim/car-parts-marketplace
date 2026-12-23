@@ -1,7 +1,7 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAsync } from '@/hooks/useAsync';
-import { api, ApiError, tokenKey } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 
 interface Session {
   user: {
@@ -31,16 +31,11 @@ export function dashboardPath(session: Session | null | undefined) {
 }
 
 async function loadSession(signal: AbortSignal) {
-  if (!sessionStorage.getItem(tokenKey)) {
-    return null;
-  }
-
   try {
     const { data } = await api.get<{ data: Session }>('/auth/me', { signal });
     return data;
   } catch (error) {
     if (error instanceof ApiError && [401, 403].includes(error.status)) {
-      sessionStorage.removeItem(tokenKey);
       return null;
     }
     throw error;
@@ -50,23 +45,36 @@ async function loadSession(signal: AbortSignal) {
 function useSessionValue(onChange: () => void) {
   const navigate = useNavigate();
   const state = useAsync(loadSession);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
 
   async function login(email: string, password: string) {
-    const { data: session } = await api.post<{ data: Session & { access_token: string } }>('/auth/login', {
+    const { data: session } = await api.post<{ data: Session }>('/auth/login', {
       email,
       password,
     });
-    sessionStorage.setItem(tokenKey, session.access_token);
     onChange();
     return dashboardPath(session);
   }
 
-  function logout() {
-    sessionStorage.removeItem(tokenKey);
-    onChange();
-    navigate('/login', { replace: true });
+  async function logout() {
+    if (isLoggingOut) {
+      return;
+    }
+
+    setIsLoggingOut(true);
+    setLogoutError('');
+    try {
+      await api.post<void>('/auth/logout', undefined);
+      onChange();
+      navigate('/login', { replace: true });
+    } catch {
+      setLogoutError('Unable to log out. Please try again.');
+    } finally {
+      setIsLoggingOut(false);
+    }
   }
-  return { state, login, logout };
+  return { state, login, logout, isLoggingOut, logoutError };
 }
 
 const SessionContext = createContext<ReturnType<typeof useSessionValue> | null>(null);
@@ -78,10 +86,38 @@ function CurrentSession({ children, onChange }: { children: ReactNode; onChange:
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [sessionVersion, setSessionVersion] = useState(0);
+  const sessionChannel = useRef<BroadcastChannel | null>(null);
 
-  // Signing in or out starts fresh with the token now in sessionStorage.
+  useEffect(() => {
+    // Remove the browser-stored token left by older versions of the app.
+    try {
+      sessionStorage.removeItem('partline.access-token');
+    } catch {
+      // Cookie authentication can continue if browser storage is blocked.
+    }
+
+    if (typeof BroadcastChannel === 'undefined') {
+      return;
+    }
+
+    // The browser shares the cookie across tabs. Tell other tabs to reload their user.
+    const channel = new BroadcastChannel('partline.session');
+    sessionChannel.current = channel;
+    channel.addEventListener('message', () => setSessionVersion((version) => version + 1));
+
+    return () => {
+      sessionChannel.current = null;
+      channel.close();
+    };
+  }, []);
+
+  function refreshSession() {
+    setSessionVersion((version) => version + 1);
+    sessionChannel.current?.postMessage('session-changed');
+  }
+
   return (
-    <CurrentSession key={sessionVersion} onChange={() => setSessionVersion((version) => version + 1)}>
+    <CurrentSession key={sessionVersion} onChange={refreshSession}>
       {children}
     </CurrentSession>
   );

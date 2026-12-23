@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { sessionCookieName, sessionCookieOptions } from "../config/auth.js";
 import {
   createUser,
   getSession,
@@ -21,13 +22,22 @@ export async function registerUser(_req: Request, res: Response): Promise<void> 
 }
 
 export async function login(_req: Request, res: Response): Promise<void> {
-  const data = await loginUser(res.locals.body);
-  res.set("Cache-Control", "no-store").json({ success: true, data });
+  const { token, expiresIn, session } = await loginUser(res.locals.body);
+  res.cookie(sessionCookieName, token, { ...sessionCookieOptions, maxAge: expiresIn * 1000 });
+  res.set("Cache-Control", "no-store").json({
+    success: true,
+    data: { ...session, expires_in: expiresIn },
+  });
+}
+
+export function logout(_req: Request, res: Response): void {
+  res.clearCookie(sessionCookieName, sessionCookieOptions);
+  res.set("Cache-Control", "no-store").status(204).end();
 }
 
 export async function currentUser(req: Request, res: Response): Promise<void> {
   const data = await getSession(req.user!.id);
-  res.set("Cache-Control", "no-store").json({ success: true, data });
+  res.json({ success: true, data });
 }
 
 export async function updateAccount(req: Request, res: Response): Promise<void> {

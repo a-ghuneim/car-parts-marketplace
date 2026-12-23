@@ -1,3 +1,4 @@
+import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
@@ -9,6 +10,7 @@ import { apiLimiter } from "./middleware/rate-limit.middleware.js";
 import { logRequest } from "./middleware/request-log.middleware.js";
 import { authenticate } from "./middleware/auth.middleware.js";
 import { requireRole } from "./middleware/authorization.middleware.js";
+import { protectCsrf } from "./middleware/csrf.middleware.js";
 import accountRoutes from "./routes/account.routes.js";
 import adminDashboardRoutes from "./routes/admin-dashboard.routes.js";
 import adminSellersRoutes from "./routes/admin-sellers.routes.js";
@@ -33,12 +35,12 @@ app.use(helmet());
 app.use(logRequest);
 app.use(cors({
   origin: env.CORS_ALLOWED_ORIGINS,
-  credentials: false,
+  credentials: true,
 }));
 
 // Health checks have their own router so they run outside the API rate limit.
 app.use("/api/health", healthRoutes);
-app.use("/api", apiLimiter, express.json({ limit: "16kb" }));
+app.use("/api", apiLimiter, cookieParser(), protectCsrf, express.json({ limit: "16kb" }));
 app.use("/api/auth", authRoutes);
 
 // These checks run before any routes under /api/admin or /api/seller.

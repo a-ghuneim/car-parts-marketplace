@@ -12,8 +12,8 @@ This document is the shared agreement between frontend and backend developers. I
 
 | Item | Convention |
 |---|---|
-| Base URL | `http://localhost:3000/api` (example; use the actual configured backend port) |
-| Frontend configuration | `VITE_API_BASE_URL`, including `/api` |
+| Base URL | `http://localhost:3001/api` for local development |
+| Frontend configuration | `VITE_API_URL`, including `/api`. Defaults to `/api` |
 | Request and response format | JSON, except multipart product-image uploads |
 | Field naming | snake_case |
 | Identifiers | Positive integer IDs |
@@ -23,7 +23,7 @@ This document is the shared agreement between frontend and backend developers. I
 | Enumerations | Uppercase strings |
 | Nullable fields | Return `null` when absent |
 | Pagination | `page=1&limit=20`; limit 1–100; stable order with ID as tie-breaker |
-| Authentication | JWT via `Authorization: Bearer <access_token>` |
+| Authentication | JWT in the HTTP-only `partline_session` cookie |
 | Cart | React Context + localStorage; no server cart or cart endpoints |
 | Payment | Cash on delivery (COD) only |
 | API validation | Zod on backend; frontend validation is for user experience only |
@@ -97,14 +97,16 @@ Any other errors must use the same JSON envelope. The frontend branches on HTTP 
 ## 2. Authentication and authorization
 
 - Public routes do not require a JWT.
-- Protected routes require a valid signed, unexpired JWT. Suggested access-token lifetime: 1 hour; no refresh-token feature for MVP.
+- Protected routes require a valid, unexpired JWT in `partline_session`. Login sets a one-hour, HTTP-only cookie with `SameSite=Lax` and `Path=/api`. In production the cookie also has `Secure` and requires HTTPS.
+- Send `X-CSRF-Protection: 1` with requests that change state, including registration, login, logout, and multipart uploads. Requests without it receive `403 CSRF_REQUIRED`.
+- The browser client sends requests with credentials. If the frontend and API use different origins on the same site, include the exact frontend origin in `CORS_ALLOWED_ORIGINS`.
 - Verify the token and load the current database user on protected requests. Enforce current role and ACTIVE account status; do not rely solely on old JWT claims.
 - Only CUSTOMER and SELLER roles may register. ADMIN accounts are seeded, not publicly registered.
 - A pending or rejected seller can log in and manage their own personal/store profile, but cannot publish or manage listings or fulfill orders. Selling routes require an active user and APPROVED seller profile.
 - Product owner means `products.seller_id` matches the authenticated seller profile ID. Order owner means `orders.customer_id` matches the current user ID. Seller order owner means `seller_orders.seller_id` matches the current seller profile ID.
 - Use password hashing with Argon2id. Never return passwords or password_hash.
 - Frontend route guards are for UI convenience; the backend must enforce every permission.
-- Logout clears the access token and authentication state client-side. With stateless access tokens, logout does not revoke a copied token before expiration. No logout endpoint or refresh session is required for this MVP.
+- `POST /auth/logout` clears the browser's session cookie. The JWT remains valid until it expires if a separate client already holds a copy.
 
 | Access label | Meaning |
 |---|---|
@@ -119,7 +121,7 @@ Example protected request:
 
 ```http
 GET /api/auth/me HTTP/1.1
-Authorization: Bearer <access_token>
+Cookie: partline_session=<signed-jwt>
 ```
 
 ## 3. Endpoint overview
@@ -131,6 +133,7 @@ Routes below are relative to `/api`. Request bodies and response data follow in 
 | GET | /health | Public | 200 |
 | POST | /auth/register | Public | 201 |
 | POST | /auth/login | Public | 200 |
+| POST | /auth/logout | Public | 204 |
 | GET | /auth/me | Authenticated | 200 |
 | PATCH | /users/me | Authenticated | 200 |
 | GET | /seller/profile | Seller | 200 |
@@ -222,12 +225,10 @@ Request:
 {"email": "omar@example.com", "password": "ExamplePassword123!"}
 ```
 
-200 response data:
+The 200 response sets the `partline_session` cookie and returns the session details.
 
 ```json
 {
-  "access_token": "<signed-jwt>",
-  "token_type": "Bearer",
   "expires_in": 3600,
   "user": {
     "id": 7,
@@ -242,6 +243,10 @@ Request:
 ```
 
 `seller_profile` is the SellerProfile object below or null if not created or not a seller. Use a generic 401 INVALID_CREDENTIALS for an incorrect email/password combination. Reject suspended users. Return the user's role and seller approval state so frontend can route correctly.
+
+### POST /auth/logout
+
+Send `X-CSRF-Protection: 1`. Returns `204 No Content` and expires the session cookie. Repeat requests succeed after the cookie has been cleared.
 
 ### GET /auth/me
 
@@ -850,7 +855,7 @@ Response data definitions: user_count all users; seller_count all SELLER account
 
 ### Frontend developers
 
-- [ ] Use one API client with the configured base URL and Bearer token.
+- [ ] Use one API client with the configured base URL, credentials, and CSRF header for writes.
 - [ ] Define TypeScript types for response envelopes and the shared objects in this document.
 - [ ] Handle loading, empty results, validation errors, 401/403, 404, 409 and network failures.
 - [ ] Use React Context + localStorage for the cart; separate guest/user keys.

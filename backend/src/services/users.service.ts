@@ -80,10 +80,9 @@ export async function loginUser({ email, password }: LoginInput) {
     .sign(new TextEncoder().encode(env.JWT_SECRET));
 
   return {
-    access_token: token,
-    token_type: "Bearer",
-    expires_in: accessTokenLifetime,
-    ...(await getSession(account.id)),
+    token,
+    expiresIn: accessTokenLifetime,
+    session: await getSession(account.id),
   };
 }
 

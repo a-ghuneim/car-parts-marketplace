@@ -12,7 +12,7 @@ npm run dev
 
 ## Demo sign-in
 
-Use the application's login screen or `POST /api/auth/login` with an email below and the shared password `GarageDemo-Local42!`. These public credentials are for disposable local databases. The fixture stores a precomputed Argon2id hash compatible with the application's normal login flow.
+Use the application's login screen with an email below and the shared password `GarageDemo-Local42!`. For direct API calls, send `X-CSRF-Protection: 1` to `POST /api/auth/login` and keep the returned session cookie. These public credentials are for disposable local databases. The fixture stores a precomputed Argon2id hash compatible with the application's normal login flow.
 
 | Role | Email |
 | --- | --- |

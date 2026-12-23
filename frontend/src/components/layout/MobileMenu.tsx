@@ -5,6 +5,7 @@ import { Button } from '@/components/ui';
 import { mainNav } from '@/config/navigation';
 import { easeOut } from '@/lib/motion';
 import { dashboardPath, useSession } from '@/context/Session';
+import LogoutButton from './LogoutButton';
 
 interface MobileMenuProps {
   onNavigate: () => void;
@@ -14,7 +15,7 @@ const links = [...mainNav, { to: '/cart', label: 'Cart' }];
 
 /** Full-height menu for phones and tablets. */
 export default function MobileMenu({ onNavigate }: MobileMenuProps) {
-  const { state, logout } = useSession();
+  const { state } = useSession();
   const user = state.data?.user;
   const dashboard = dashboardPath(state.data);
   return (
@@ -42,7 +43,7 @@ export default function MobileMenu({ onNavigate }: MobileMenuProps) {
                 Go to your dashboard
               </Button>
             )}
-            <Button onClick={logout}>Log out</Button>
+            <LogoutButton />
           </>
         ) : (
           <>
