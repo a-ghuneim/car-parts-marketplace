@@ -12,13 +12,13 @@ import { requireRole } from "./middleware/authorization.middleware.js";
 import accountRoutes from "./routes/account.routes.js";
 import adminSellersRoutes from "./routes/admin-sellers.routes.js";
 import adminUsersRoutes from "./routes/admin-users.routes.js";
+import authRoutes from "./routes/auth.routes.js";
 import healthRoutes from "./routes/health.routes.js";
 import modelsRoutes from "./routes/models.routes.js";
 import productsRoutes from "./routes/products.routes.js";
 import referenceRoutes from "./routes/reference.routes.js";
 import sellerProductsRoutes from "./routes/seller-products.routes.js";
 import sellerProfileRoutes from "./routes/seller-profile.routes.js";
-import usersRoutes from "./routes/users.routes.js";
 
 const app = express();
 
@@ -33,11 +33,16 @@ app.use(cors({
   origin: env.CORS_ALLOWED_ORIGINS,
   credentials: false,
 }));
+
+// Health checks have their own router so they run outside the API rate limit.
 app.use("/api/health", healthRoutes);
 app.use("/api", apiLimiter, express.json({ limit: "16kb" }));
-app.use("/api/auth", usersRoutes);
+app.use("/api/auth", authRoutes);
+
+// These checks run before any routes under /api/admin or /api/seller.
 app.use("/api/admin", authenticate, requireRole("ADMIN"));
 app.use("/api/seller", authenticate, requireRole("SELLER"));
+
 app.use("/uploads", express.static(uploadDirectory, {
   index: false,
   setHeaders: res => res.setHeader("Cross-Origin-Resource-Policy", "cross-origin"),

@@ -1,11 +1,61 @@
-import ManagementList, { ConfirmAction } from './ManagementList';
 import { api } from '@/lib/api';
-interface Seller {id:number;store_name:string;location:string;approval_status:string;user:{name:string;email:string;status:string}}
-export default function AdminSellers(){
-  return <ManagementList<Seller> title="Seller applications" path="/admin/sellers" filters={{approval_status:['PENDING','APPROVED','REJECTED']}}
-    headings={['Store','Location','Seller','Email','Account','Approval']} cells={s=>[s.store_name,s.location,s.user.name,s.user.email,s.user.status,s.approval_status]}
-    actions={(s,reload)=>['APPROVED','REJECTED'].filter(status=>status!==s.approval_status && (status==='REJECTED'||s.user.status==='ACTIVE')).map(status=>
-      <ConfirmAction key={status} label={(status==='APPROVED'?'Approve ':'Reject ')+s.store_name} onConfirm={async()=>{
-        await api.patch('/admin/sellers/'+s.id+'/approval',{approval_status:status});reload();
-      }}/>)}/>;
+import ManagementList, { ConfirmAction } from './ManagementList';
+
+interface SellerApplication {
+  id: number;
+  store_name: string;
+  location: string;
+  approval_status: string;
+  user: {
+    name: string;
+    email: string;
+    status: string;
+  };
+}
+
+function approvalActions(seller: SellerApplication, reload: () => void) {
+  const canApprove = seller.approval_status !== 'APPROVED' && seller.user.status === 'ACTIVE';
+  const canReject = seller.approval_status !== 'REJECTED';
+
+  async function updateApproval(approvalStatus: 'APPROVED' | 'REJECTED') {
+    await api.patch(`/admin/sellers/${seller.id}/approval`, { approval_status: approvalStatus });
+    reload();
+  }
+
+  return [
+    canApprove && (
+      <ConfirmAction
+        key="approve"
+        label={`Approve ${seller.store_name}`}
+        onConfirm={() => updateApproval('APPROVED')}
+      />
+    ),
+    canReject && (
+      <ConfirmAction
+        key="reject"
+        label={`Reject ${seller.store_name}`}
+        onConfirm={() => updateApproval('REJECTED')}
+      />
+    ),
+  ];
+}
+
+export default function AdminSellers() {
+  return (
+    <ManagementList<SellerApplication>
+      title="Seller applications"
+      path="/admin/sellers"
+      filters={{ approval_status: ['PENDING', 'APPROVED', 'REJECTED'] }}
+      headings={['Store', 'Location', 'Seller', 'Email', 'Account', 'Approval']}
+      cells={(seller) => [
+        seller.store_name,
+        seller.location,
+        seller.user.name,
+        seller.user.email,
+        seller.user.status,
+        seller.approval_status,
+      ]}
+      actions={approvalActions}
+    />
+  );
 }

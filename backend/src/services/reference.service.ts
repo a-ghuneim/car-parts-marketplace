@@ -6,7 +6,7 @@ import type {
   ReferenceTable,
   UpdateReferenceInput,
 } from "../validators/reference.validator.js";
-import { listPage } from "./list.service.js";
+import { listPage } from "./pagination.service.js";
 
 const fields = {
   categories: ["id", "name", "is_active", "description"],
@@ -17,10 +17,16 @@ export async function listActiveReferences(table: ReferenceTable) {
   return db(table).select(fields[table]).where({ is_active: true }).orderBy("name");
 }
 
-export async function listReferences(table: ReferenceTable, { search, is_active, page, limit }: ReferenceFilters) {
+export async function listReferences(table: ReferenceTable, { search, is_active: activeFilter, page, limit }: ReferenceFilters) {
   const query = db(table).select(fields[table]).orderBy("name").orderBy("id");
-  if (search) query.whereILike("name", `%${search}%`);
-  if (is_active) query.where("is_active", is_active === "true");
+
+  if (search) {
+    query.whereILike("name", `%${search}%`);
+  }
+  if (activeFilter) {
+    query.where("is_active", activeFilter === "true");
+  }
+
   return listPage(query, page, limit);
 }
 

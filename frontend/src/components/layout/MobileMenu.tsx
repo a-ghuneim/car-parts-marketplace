@@ -35,7 +35,15 @@ export default function MobileMenu({ onNavigate }: MobileMenuProps) {
       </nav>
       <div className="mobile-menu__account">
         {user ? (
-          <><Link to="/profile" onClick={onNavigate}>Profile</Link>{dashboard && <Button as={Link} to={dashboard} variant="dark" size="lg" fullWidth onClick={onNavigate}>Go to your dashboard</Button>}<Button onClick={logout}>Log out</Button></>
+          <>
+            <Link to="/profile" onClick={onNavigate}>Profile</Link>
+            {dashboard && (
+              <Button as={Link} to={dashboard} variant="dark" size="lg" fullWidth onClick={onNavigate}>
+                Go to your dashboard
+              </Button>
+            )}
+            <Button onClick={logout}>Log out</Button>
+          </>
         ) : (
           <>
             <Button as={Link} to="/register" variant="dark" size="lg" fullWidth onClick={onNavigate}>Create account</Button>

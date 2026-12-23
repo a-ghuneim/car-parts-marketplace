@@ -28,7 +28,9 @@ interface RequestOptions {
 function buildUrl(path: string, params: Params = {}) {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined) query.set(key, String(value));
+    if (value !== undefined) {
+      query.set(key, String(value));
+    }
   }
   const search = query.toString();
   return `${BASE_URL}${path}${search ? `?${search}` : ''}`;
@@ -37,26 +39,36 @@ function buildUrl(path: string, params: Params = {}) {
 async function request<T>(method: string, path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
   let response: Response;
   try {
+    const hasBody = body !== undefined;
     response = await fetch(buildUrl(path, options.params), {
       method,
       signal: options.signal,
       credentials: 'include',
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: hasBody ? { 'Content-Type': 'application/json' } : undefined,
+      body: hasBody ? JSON.stringify(body) : undefined,
     });
   } catch (cause) {
-    if (cause instanceof DOMException && cause.name === 'AbortError') throw cause;
+    if (cause instanceof DOMException && cause.name === 'AbortError') {
+      throw cause;
+    }
     throw new ApiError('The server could not be reached. Check your connection and try again.', 0);
   }
 
-  if (response.status === 204) return undefined as T;
+  if (response.status === 204) {
+    return undefined as T;
+  }
   const payload = await response.json().catch(() => null);
 
   if (!response.ok) {
-    const fallback = response.status >= 500 ? 'The server had a problem. Try again in a moment.' : 'The request was not accepted.';
-    throw new ApiError(payload?.message ?? fallback, response.status, payload?.errors);
+    const fallback = response.status >= 500
+      ? 'The server had a problem. Try again in a moment.'
+      : 'The request was not accepted.';
+    const message = payload?.message ?? fallback;
+    throw new ApiError(message, response.status, payload?.errors);
   }
-  if (payload === null) throw new ApiError('The server sent an answer this page cannot read.', response.status);
+  if (payload === null) {
+    throw new ApiError('The server sent an answer this page cannot read.', response.status);
+  }
   return payload as T;
 }
 

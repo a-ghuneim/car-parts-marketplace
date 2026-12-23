@@ -1,6 +1,18 @@
 import type { NextFunction, Request, Response } from "express";
 import { AppError } from "../errors/AppError.js";
 
+const defaultErrorCodes: Record<number, string> = {
+  400: "VALIDATION_ERROR",
+  401: "AUTH_REQUIRED",
+  403: "FORBIDDEN",
+  404: "NOT_FOUND",
+  409: "DUPLICATE_RESOURCE",
+  413: "FILE_TOO_LARGE",
+  415: "UNSUPPORTED_MEDIA_TYPE",
+  429: "RATE_LIMITED",
+  500: "INTERNAL_ERROR",
+};
+
 function publicError(error: unknown): AppError {
   if (error instanceof AppError) {
     return error;
@@ -14,6 +26,7 @@ function publicError(error: unknown): AppError {
     if (type === "encoding.unsupported" || type === "charset.unsupported") {
       return new AppError(415, "Unsupported request encoding");
     }
+    // PostgreSQL reports duplicate values and invalid references with these codes.
     if (code === "23505") return new AppError(409, "A record already exists");
     if (code === "23503") return new AppError(409, "A record relationship prevents this operation");
   }
@@ -29,9 +42,11 @@ export function errorHandler(error: unknown, _req: Request, res: Response, next:
   }
 
   const { statusCode, message, details, code } = publicError(error);
-  const codes: Record<number, string> = { 400: "VALIDATION_ERROR", 401: "AUTH_REQUIRED", 403: "FORBIDDEN",
-    404: "NOT_FOUND", 409: "DUPLICATE_RESOURCE", 413: "FILE_TOO_LARGE", 415: "UNSUPPORTED_MEDIA_TYPE",
-    429: "RATE_LIMITED", 500: "INTERNAL_ERROR" };
-  const fields = details && Object.entries(details).flatMap(([field, messages]) => messages.map(message => ({field, message})));
-  res.status(statusCode).json({ success: false, error: { code: code ?? codes[statusCode], message, details: fields } });
+  const fieldErrors = details && Object.entries(details).flatMap(([field, messages]) =>
+    messages.map(message => ({ field, message })),
+  );
+  res.status(statusCode).json({
+    success: false,
+    error: { code: code ?? defaultErrorCodes[statusCode], message, details: fieldErrors },
+  });
 }

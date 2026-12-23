@@ -15,25 +15,32 @@ export type AsyncState<T> =
  */
 export function useAsync<T>(load: (signal: AbortSignal) => Promise<T>) {
   const [state, setState] = useState<AsyncState<T>>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
+  const [requestVersion, setRequestVersion] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
+    const { signal } = controller;
     setState({ status: 'loading' });
 
-    load(controller.signal).then(
-      (data) => {
-        if (!controller.signal.aborted) setState({ status: 'success', data });
-      },
-      (reason: unknown) => {
-        if (controller.signal.aborted) return;
-        setState({ status: 'error', error: reason instanceof Error ? reason : new Error(String(reason)) });
-      },
-    );
+    async function runRequest() {
+      try {
+        const data = await load(signal);
+        if (!signal.aborted) {
+          setState({ status: 'success', data });
+        }
+      } catch (reason) {
+        if (!signal.aborted) {
+          const error = reason instanceof Error ? reason : new Error(String(reason));
+          setState({ status: 'error', error });
+        }
+      }
+    }
 
+    void runRequest();
+    // Cancel the old request when the inputs change or the component closes.
     return () => controller.abort();
-  }, [load, attempt]);
+  }, [load, requestVersion]);
 
-  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  const reload = useCallback(() => setRequestVersion((version) => version + 1), []);
   return useMemo(() => ({ ...state, reload }), [state, reload]);
 }

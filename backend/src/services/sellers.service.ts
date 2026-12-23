@@ -6,7 +6,7 @@ import type {
   UpdateApprovalInput,
   UpdateStoreProfileInput,
 } from "../validators/sellers.validator.js";
-import { listPage } from "./list.service.js";
+import { listPage } from "./pagination.service.js";
 import { getSession } from "./users.service.js";
 
 export async function getStoreProfile(userId: number) {
@@ -30,15 +30,29 @@ function sellerApplications() {
   return db("seller_profiles as s")
     .join("users as u", "u.id", "s.user_id")
     .select(
-      "s.id", "s.user_id", "s.store_name", "s.phone", "s.location", "s.description",
+      "s.id",
+      "s.user_id",
+      "s.store_name",
+      "s.phone",
+      "s.location",
+      "s.description",
       db.raw("upper(s.approval_status) as approval_status"),
-      db.raw("json_build_object('id',u.id,'name',u.name,'email',u.email,'phone',u.phone,'role',upper(u.role),'status',upper(u.status)) as \"user\""),
+      db.raw(`json_build_object(
+        'id', u.id,
+        'name', u.name,
+        'email', u.email,
+        'phone', u.phone,
+        'role', upper(u.role),
+        'status', upper(u.status)
+      ) as "user"`),
     );
 }
 
-export async function listSellers({ page, limit, search, approval_status }: SellerFilters) {
+export async function listSellers({ page, limit, search, approval_status: status }: SellerFilters) {
   const query = sellerApplications().orderBy("s.id");
-  if (approval_status) query.where("s.approval_status", approval_status.toLowerCase());
+  if (status) {
+    query.where("s.approval_status", status.toLowerCase());
+  }
   if (search) {
     const pattern = `%${search}%`;
     query.where(builder => builder
@@ -50,15 +64,21 @@ export async function listSellers({ page, limit, search, approval_status }: Sell
   return listPage(query, page, limit);
 }
 
-export async function setSellerApproval(id: number, { approval_status }: UpdateApprovalInput) {
-  return db.transaction(async trx => {
-    const application = await sellerApplications().transacting(trx).where("s.id", id).forUpdate().first();
-    if (!application) throw new AppError(404, "Seller application not found");
-    if (application.user.status !== "ACTIVE" && approval_status === "APPROVED") {
+export async function setSellerApproval(id: number, { approval_status: nextStatus }: UpdateApprovalInput) {
+  return db.transaction(async transaction => {
+    const application = await sellerApplications()
+      .transacting(transaction)
+      .where("s.id", id)
+      .forUpdate()
+      .first();
+    if (!application) {
+      throw new AppError(404, "Seller application not found");
+    }
+    if (application.user.status !== "ACTIVE" && nextStatus === "APPROVED") {
       throw new AppError(409, "Seller account is suspended");
     }
 
-    await trx("seller_profiles").where({ id }).update({ approval_status: approval_status.toLowerCase() });
-    return { ...application, approval_status };
+    await transaction("seller_profiles").where({ id }).update({ approval_status: nextStatus.toLowerCase() });
+    return { ...application, approval_status: nextStatus };
   });
 }

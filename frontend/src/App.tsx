@@ -1,27 +1,19 @@
 import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
 import { lazy } from 'react';
 import { Route, Routes } from 'react-router-dom';
-import Register from '@/pages/Register';
-import Login from '@/pages/Login';
 import MarketplaceLayout from '@/layouts/MarketplaceLayout';
+import AdminSellers from '@/pages/AdminSellers';
+import AdminUsers from '@/pages/AdminUsers';
+import Cart from '@/pages/Cart';
+import CreateProduct from '@/pages/CreateProduct';
+import Login from '@/pages/Login';
 import NotFound from '@/pages/NotFound';
 import Placeholder from '@/pages/Placeholder';
-
 import Profile from '@/pages/Profile';
-
-import Store from '@/pages/Store';
-
-import AdminUsers from '@/pages/AdminUsers';
-
-import AdminSellers from '@/pages/AdminSellers';
-
 import ReferenceManager from '@/pages/ReferenceManager';
-
-import CreateProduct from '@/pages/CreateProduct';
-
+import Register from '@/pages/Register';
 import SellerProducts from '@/pages/SellerProducts';
-
-import Cart from '@/pages/Cart';
+import Store from '@/pages/Store';
 
 // Bigger pages download only when someone opens them
 const Home = lazy(() => import('@/pages/home/Home'));
@@ -67,8 +59,14 @@ export default function App() {
             <Route index element={<Overview role="admin" />} />
             <Route path="products" element={<Placeholder title="Products" />} />
             <Route path="categories" element={<ReferenceManager />} />
-            <Route path="car-models" element={<ReferenceManager key="models" title="Vehicle models" path="/admin/car-models" description={false}/>} />
-            <Route path="car-makes" element={<ReferenceManager key="makes" title="Manufacturers" path="/admin/car-makes" description={false}/>} />
+            <Route
+              path="car-models"
+              element={<ReferenceManager key="models" title="Vehicle models" path="/admin/car-models" description={false} />}
+            />
+            <Route
+              path="car-makes"
+              element={<ReferenceManager key="makes" title="Manufacturers" path="/admin/car-makes" description={false} />}
+            />
             <Route path="orders" element={<Placeholder title="Orders" />} />
             <Route path="users" element={<AdminUsers />} />
             <Route path="sellers" element={<AdminSellers />} />

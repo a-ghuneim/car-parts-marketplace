@@ -1,63 +1,139 @@
-import { useEffect,useState,type ReactNode } from 'react';
-import { CartContext as Context,type CartLine } from './useCart';
+import { useEffect, useState, type ReactNode } from 'react';
+import { CartContext, type CartLine } from './useCart';
 import { useSession } from './Session';
 
-const prefix='partline.cart.',guest=prefix+'guest';
-const positive=(value:number)=>Number.isSafeInteger(value)&&value>0;
-function merge(lines:CartLine[]){
- const quantities=new Map<number,number>();
- for(const row of lines){
-   if(!row || !positive(row.product_id)||!positive(row.quantity)) continue;
-   quantities.set(row.product_id,Math.min(Number.MAX_SAFE_INTEGER,(quantities.get(row.product_id)??0)+row.quantity));
- }
- return Array.from(quantities,([product_id,quantity])=>({product_id,quantity}));
-}
-function read(key:string):CartLine[]{
- const raw=localStorage.getItem(key);
- if(!raw) return [];
- try{const rows=JSON.parse(raw);return Array.isArray(rows)?merge(rows):[];}catch{return [];}
-}
-function useCartState(key:string|null){
- const [snapshot,setSnapshot]=useState<{key:string|null;lines:CartLine[]}>({key:null,lines:[]});
- const [error,setError]=useState('');
- const lines=snapshot.key===key?snapshot.lines:[];
- useEffect(()=>{
-  if(!key) return;
-  function load(){
-   try{
-    let cart=read(key!);
-    if(key!==guest && localStorage.getItem(guest)){
-      cart=merge([...cart,...read(guest)]);
-      localStorage.setItem(key!,JSON.stringify(cart));localStorage.removeItem(guest);
-    }
-    setSnapshot({key,lines:cart});
-   }catch{setError('Cart storage is unavailable.');}
-  }
-  load();const listener=(event:StorageEvent)=>{if(event.key===key || event.key===null) load();};
-  window.addEventListener('storage',listener);return ()=>window.removeEventListener('storage',listener);
- },[key]);
- function change(update:(current:CartLine[])=>CartLine[]){
-   if(!key) throw new Error('Cart is unavailable for this account.');
-   const next=update(read(key));localStorage.setItem(key,JSON.stringify(next));setSnapshot({key,lines:next});
- }
- function quantity(id:number,value:number,stock:number,add:boolean){
-   change(current=>{
-    const existing=current.find(r=>r.product_id===id);
-    const total=value+(add?(existing?.quantity??0):0);
-    if(!positive(id)||!positive(value)||!positive(total)||!Number.isSafeInteger(stock)||total>stock) throw new Error('Quantity exceeds available stock or is invalid.');
-    return [...current.filter(r=>r.product_id!==id),{product_id:id,quantity:total}];
-   });
- }
- return {lines,error,available:Boolean(key),add:(id:number,value:number,stock:number)=>quantity(id,value,stock,true),
-  update:(id:number,value:number,stock:number)=>quantity(id,value,stock,false),remove:(id:number)=>change(rows=>rows.filter(r=>r.product_id!==id)),clear:()=>change(()=>[])};
+const cartKeyPrefix = 'partline.cart.';
+const guestCartKey = cartKeyPrefix + 'guest';
+
+function isPositiveInteger(value: number) {
+  return Number.isSafeInteger(value) && value > 0;
 }
 
-function CurrentCart({storageKey,children}:{storageKey:string|null;children:ReactNode}){
- const value=useCartState(storageKey);return <Context.Provider value={value}>{children}</Context.Provider>;
+function mergeCartLines(lines: CartLine[]) {
+  const quantitiesByProduct = new Map<number, number>();
+
+  for (const line of lines) {
+    if (!line || !isPositiveInteger(line.product_id) || !isPositiveInteger(line.quantity)) {
+      continue;
+    }
+
+    const currentQuantity = quantitiesByProduct.get(line.product_id) ?? 0;
+    const totalQuantity = Math.min(currentQuantity + line.quantity, Number.MAX_SAFE_INTEGER);
+    quantitiesByProduct.set(line.product_id, totalQuantity);
+  }
+
+  return Array.from(quantitiesByProduct, ([productId, quantity]) => ({
+    product_id: productId,
+    quantity,
+  }));
 }
-export function CartProvider({children}:{children:ReactNode}){
- const {state}=useSession();
- const user=state.data?.user;
- const key=state.status!=='success'?null:!user?guest:user.role==='CUSTOMER'?prefix+'customer.'+user.id:null;
- return <CurrentCart storageKey={key}>{children}</CurrentCart>;
+
+function readCart(storageKey: string): CartLine[] {
+  const savedCart = localStorage.getItem(storageKey);
+  if (!savedCart) {
+    return [];
+  }
+
+  try {
+    const lines = JSON.parse(savedCart);
+    return Array.isArray(lines) ? mergeCartLines(lines) : [];
+  } catch {
+    return [];
+  }
+}
+
+function useCartState(storageKey: string | null) {
+  const [snapshot, setSnapshot] = useState<{ key: string | null; lines: CartLine[] }>({
+    key: null,
+    lines: [],
+  });
+  const [error, setError] = useState('');
+  // Wait for the current cart to load when the account changes.
+  const lines = snapshot.key === storageKey ? snapshot.lines : [];
+
+  useEffect(() => {
+    if (!storageKey) {
+      return;
+    }
+    const key = storageKey;
+
+    function loadCart() {
+      try {
+        let savedLines = readCart(key);
+        if (key !== guestCartKey && localStorage.getItem(guestCartKey)) {
+          savedLines = mergeCartLines([...savedLines, ...readCart(guestCartKey)]);
+          // Keep the guest cart until the merged customer cart has been saved.
+          localStorage.setItem(key, JSON.stringify(savedLines));
+          localStorage.removeItem(guestCartKey);
+        }
+        setSnapshot({ key, lines: savedLines });
+      } catch {
+        setError('Cart storage is unavailable.');
+      }
+    }
+
+    function syncFromOtherTab(event: StorageEvent) {
+      if (event.key === key || event.key === null) {
+        loadCart();
+      }
+    }
+
+    loadCart();
+    window.addEventListener('storage', syncFromOtherTab);
+    return () => window.removeEventListener('storage', syncFromOtherTab);
+  }, [storageKey]);
+
+  function changeCart(updateLines: (currentLines: CartLine[]) => CartLine[]) {
+    if (!storageKey) {
+      throw new Error('Cart is unavailable for this account.');
+    }
+
+    const nextLines = updateLines(readCart(storageKey));
+    localStorage.setItem(storageKey, JSON.stringify(nextLines));
+    setSnapshot({ key: storageKey, lines: nextLines });
+  }
+
+  function changeQuantity(productId: number, quantity: number, stock: number, addToExisting: boolean) {
+    changeCart((currentLines) => {
+      const existingLine = currentLines.find((line) => line.product_id === productId);
+      const existingQuantity = existingLine?.quantity ?? 0;
+      const totalQuantity = addToExisting ? existingQuantity + quantity : quantity;
+      const validQuantity = isPositiveInteger(quantity) && isPositiveInteger(totalQuantity);
+      const enoughStock = Number.isSafeInteger(stock) && totalQuantity <= stock;
+
+      if (!isPositiveInteger(productId) || !validQuantity || !enoughStock) {
+        throw new Error('Quantity exceeds available stock or is invalid.');
+      }
+
+      const otherLines = currentLines.filter((line) => line.product_id !== productId);
+      return [...otherLines, { product_id: productId, quantity: totalQuantity }];
+    });
+  }
+
+  return {
+    lines,
+    error,
+    available: Boolean(storageKey),
+    add: (productId: number, quantity: number, stock: number) => changeQuantity(productId, quantity, stock, true),
+    update: (productId: number, quantity: number, stock: number) => changeQuantity(productId, quantity, stock, false),
+    remove: (productId: number) => changeCart((lines) => lines.filter((line) => line.product_id !== productId)),
+    clear: () => changeCart(() => []),
+  };
+}
+
+export function CartProvider({ children }: { children: ReactNode }) {
+  const { state } = useSession();
+  let storageKey: string | null = null;
+
+  if (state.status === 'success') {
+    const user = state.data?.user;
+    if (!user) {
+      storageKey = guestCartKey;
+    } else if (user.role === 'CUSTOMER') {
+      storageKey = `${cartKeyPrefix}customer.${user.id}`;
+    }
+  }
+
+  const cart = useCartState(storageKey);
+  return <CartContext.Provider value={cart}>{children}</CartContext.Provider>;
 }

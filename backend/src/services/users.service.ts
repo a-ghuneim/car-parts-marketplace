@@ -16,7 +16,7 @@ import type {
   UpdateAccountInput,
   UpdateUserStatusInput,
 } from "../validators/users.validator.js";
-import { listPage } from "./list.service.js";
+import { listPage } from "./pagination.service.js";
 
 export async function createUser({
   name,
@@ -129,11 +129,17 @@ function formatAdminUser(user: AdminUser) {
 
 export async function listAdminUsers({ search, role, status, page, limit }: AdminUserFilters) {
   const query = db<UserRecord>("users").select(...adminUserFields).orderBy("id");
+
   if (search) {
-    query.where(builder => builder.whereILike("name", `%${search}%`).orWhereILike("email", `%${search}%`));
+    const pattern = `%${search}%`;
+    query.where(builder => builder.whereILike("name", pattern).orWhereILike("email", pattern));
   }
-  if (role) query.where("role", role.toLowerCase());
-  if (status) query.where("status", status.toLowerCase());
+  if (role) {
+    query.where("role", role.toLowerCase());
+  }
+  if (status) {
+    query.where("status", status.toLowerCase());
+  }
 
   const result = await listPage(query, page, limit);
   return { ...result, data: result.data.map(formatAdminUser) };

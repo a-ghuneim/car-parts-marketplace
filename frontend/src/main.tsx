@@ -15,7 +15,11 @@ createRoot(root).render(
   <StrictMode>
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <Suspense>
-        <SessionProvider><CartProvider><App /></CartProvider></SessionProvider>
+        <SessionProvider>
+          <CartProvider>
+            <App />
+          </CartProvider>
+        </SessionProvider>
       </Suspense>
     </BrowserRouter>
   </StrictMode>,
