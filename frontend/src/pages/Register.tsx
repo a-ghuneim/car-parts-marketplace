@@ -53,69 +53,71 @@ export default function Register() {
   }
 
   return (
-    <div className="container page stack">
-      <h1>Create account</h1>
+    <div className="container page account-page">
+      <section className="panel stack stack--lg">
+        <h1>Create account</h1>
 
-      {successMessage ? (
-        <section>
-          <p role="status">{successMessage}</p>
-          <Link to="/login">Log in</Link>
-        </section>
-      ) : (
-        <form className="stack" style={{ maxWidth: '28rem' }} onSubmit={handleSubmit}>
-          <Input
-            label="Name"
-            name="name"
-            autoComplete="name"
-            maxLength={100}
-            required
-            error={errors.name}
-          />
-          <Input
-            label="Email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            maxLength={255}
-            required
-            error={errors.email}
-          />
-          <Input
-            label="Password"
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            minLength={8}
-            maxLength={128}
-            required
-            hint="Use 8 to 128 characters."
-            error={errors.password}
-          />
-          <Select
-            label="Account type"
-            name="role"
-            required
-            options={[
-              { value: 'CUSTOMER', label: 'Customer' },
-              { value: 'SELLER', label: 'Seller' },
-            ]}
-            error={errors.role}
-          />
-          <Input
-            label="Phone (optional)"
-            name="phone"
-            type="tel"
-            autoComplete="tel"
-            maxLength={20}
-            error={errors.phone}
-          />
+        {successMessage ? (
+          <div className="stack">
+            <p role="status">{successMessage}</p>
+            <Button as={Link} to="/login">Log in</Button>
+          </div>
+        ) : (
+          <form className="stack" onSubmit={handleSubmit}>
+            <Input
+              label="Name"
+              name="name"
+              autoComplete="name"
+              maxLength={100}
+              required
+              error={errors.name}
+            />
+            <Input
+              label="Email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              maxLength={255}
+              required
+              error={errors.email}
+            />
+            <Input
+              label="Password"
+              name="password"
+              type="password"
+              autoComplete="new-password"
+              minLength={8}
+              maxLength={128}
+              required
+              hint="Use 8 to 128 characters."
+              error={errors.password}
+            />
+            <Select
+              label="Account type"
+              name="role"
+              required
+              options={[
+                { value: 'CUSTOMER', label: 'Customer' },
+                { value: 'SELLER', label: 'Seller' },
+              ]}
+              error={errors.role}
+            />
+            <Input
+              label="Phone (optional)"
+              name="phone"
+              type="tel"
+              autoComplete="tel"
+              maxLength={20}
+              error={errors.phone}
+            />
 
-          {errors.form && <p role="alert">{errors.form}</p>}
-          <Button type="submit" loading={isSubmitting}>
-            Create account
-          </Button>
-        </form>
-      )}
+            {errors.form && <p className="form-message" role="alert">{errors.form}</p>}
+            <Button type="submit" loading={isSubmitting}>
+              Create account
+            </Button>
+          </form>
+        )}
+      </section>
     </div>
   );
 }

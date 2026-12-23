@@ -1,3 +1,4 @@
+import { StatusBadge } from '@/components/ui';
 import { api } from '@/lib/api';
 import ManagementList, { ConfirmAction } from './ManagementList';
 
@@ -26,14 +27,16 @@ function approvalActions(seller: SellerApplication, reload: () => void) {
     canApprove && (
       <ConfirmAction
         key="approve"
-        label={`Approve ${seller.store_name}`}
+        label="Approve"
+        subject={seller.store_name}
         onConfirm={() => updateApproval('APPROVED')}
       />
     ),
     canReject && (
       <ConfirmAction
         key="reject"
-        label={`Reject ${seller.store_name}`}
+        label="Reject"
+        subject={seller.store_name}
         onConfirm={() => updateApproval('REJECTED')}
       />
     ),
@@ -45,15 +48,14 @@ export default function AdminSellers() {
     <ManagementList<SellerApplication>
       title="Seller applications"
       path="/admin/sellers"
-      filters={{ approval_status: ['PENDING', 'APPROVED', 'REJECTED'] }}
-      headings={['Store', 'Location', 'Seller', 'Email', 'Account', 'Approval']}
-      cells={(seller) => [
-        seller.store_name,
-        seller.location,
-        seller.user.name,
-        seller.user.email,
-        seller.user.status,
-        seller.approval_status,
+      filters={[{ name: 'approval_status', label: 'Approval', options: ['PENDING', 'APPROVED', 'REJECTED'] }]}
+      columns={[
+        { label: 'Store', className: 'table-primary', cell: (seller) => seller.store_name },
+        { label: 'Location', cell: (seller) => seller.location },
+        { label: 'Seller', cell: (seller) => seller.user.name },
+        { label: 'Email', cell: (seller) => seller.user.email },
+        { label: 'Account', cell: (seller) => <StatusBadge status={seller.user.status} /> },
+        { label: 'Approval', cell: (seller) => <StatusBadge status={seller.approval_status} /> },
       ]}
       actions={approvalActions}
     />

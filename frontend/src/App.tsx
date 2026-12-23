@@ -50,7 +50,7 @@ export default function App() {
             <Route path="listings" element={<SellerProducts />} />
             <Route path="listings/new" element={<CreateProduct />} />
             <Route path="orders" element={<Placeholder title="Orders" />} />
-            <Route path="settings" element={<Store />} />
+            <Route path="settings" element={<Store dashboard />} />
             <Route path="*" element={<NotFound />} />
           </Route>
 

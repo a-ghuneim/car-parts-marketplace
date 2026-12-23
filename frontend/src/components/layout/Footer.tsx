@@ -14,7 +14,7 @@ export default function Footer() {
       <div className="container footer__grid">
         <div className="footer__about">
           <Brand />
-          <p>{BRAND.tagline} Buy new and used car parts from sellers you can rate and message.</p>
+          <p>{BRAND.tagline} Buy and sell new and used car parts.</p>
         </div>
 
         {footerColumns.map((column) => (

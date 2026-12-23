@@ -1,0 +1,4 @@
+.cart__lines { border-block: 1px solid var(--line); }
+.cart__lines li { justify-content: space-between; padding-block: var(--space-3); }
+.cart__lines li + li { border-top: 1px solid var(--line); }
+.cart__lines p { color: var(--steel); font-size: var(--text-sm); }

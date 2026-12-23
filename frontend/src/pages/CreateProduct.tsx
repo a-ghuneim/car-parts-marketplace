@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Button, Input } from '@/components/ui';
+import { Button, Input, Select, Textarea } from '@/components/ui';
 import ReferenceSelect from '@/components/ui/ReferenceSelect';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import { api } from '@/lib/api';
+import './create-product.css';
 
 const maxPhotoBytes = 5 * 1024 * 1024;
 
@@ -11,18 +13,23 @@ function VehicleCompatibility({ onRemove }: { onRemove: () => void }) {
   const latestYear = new Date().getFullYear() + 1;
 
   return (
-    <fieldset>
+    <fieldset className="compatibility-fieldset">
       <legend>Vehicle compatibility</legend>
-      <ReferenceSelect label="Make" path="/car-makes" value={makeId} onChange={setMakeId} required />
-      <ReferenceSelect key={makeId} label="Model" name="model" path={modelsPath} required />
-      <Input label="Year from" type="number" name="from" min={1900} max={latestYear} required />
-      <Input label="Year to" type="number" name="to" min={1900} max={latestYear} required />
-      <Button onClick={onRemove}>Remove vehicle</Button>
+      <div className="form-grid">
+        <ReferenceSelect label="Make" path="/car-makes" value={makeId} onChange={setMakeId} required />
+        <ReferenceSelect key={makeId} label="Model" name="model" path={modelsPath} required />
+        <Input label="Year from" type="number" name="from" min={1900} max={latestYear} required />
+        <Input label="Year to" type="number" name="to" min={1900} max={latestYear} required />
+        <div className="form-grid__wide row">
+          <Button size="sm" variant="ghost" onClick={onRemove}>Remove vehicle</Button>
+        </div>
+      </div>
     </fieldset>
   );
 }
 
 export default function CreateProduct() {
+  usePageTitle('Create product');
   const [isUsed, setIsUsed] = useState(false);
   const [vehicleRowIds, setVehicleRowIds] = useState<number[]>([]);
   const nextVehicleRowId = useRef(0);
@@ -113,38 +120,48 @@ export default function CreateProduct() {
   }
 
   return (
-    <form className="stack" onSubmit={handleSubmit}>
+    <form className="stack stack--lg product-form" onSubmit={handleSubmit}>
       <h1>Create product</h1>
+      <div className="panel stack stack--lg">
+        <div className="form-grid">
+          <Input className="form-grid__wide" label="Name" name="name" required maxLength={200} />
+          <Textarea className="form-grid__wide" label="Description" name="description" required />
+          <ReferenceSelect label="Category" path="/categories" name="category" required />
+          <Input label="Part number" name="part_number" maxLength={100} />
+          <div className="form-grid__wide form-grid product-form__inventory">
+            <Select
+              label="Condition"
+              options={[{ value: 'NEW', label: 'New' }, { value: 'USED', label: 'Used' }]}
+              value={isUsed ? 'USED' : 'NEW'}
+              onChange={(event) => setIsUsed(event.target.value === 'USED')}
+            />
+            <Input label="Price" name="price" type="number" unit="USD" step=".01" min=".01" max="99999999.99" required />
+            <Input label="Stock" name="stock" type="number" step="1" min="0" required />
+          </div>
+          {isUsed && <Textarea className="form-grid__wide" label="Condition notes" name="notes" required />}
+          <Input
+            className="form-grid__wide"
+            label={isUsed ? 'Photograph of this used part' : 'Product photograph'}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            required
+            onChange={(event) => choosePhoto(event.target.files?.[0] ?? null)}
+          />
+          {previewUrl && <img className="product-form__preview" src={previewUrl} width={160} alt="Product preview" />}
+        </div>
 
-      <Input label="Name" name="name" required maxLength={200} />
-      <label>Description<textarea name="description" required /></label>
-      <ReferenceSelect label="Category" path="/categories" name="category" required />
-      <Input label="Part number" name="part_number" maxLength={100} />
-      <label>
-        Condition{' '}
-        <select value={isUsed ? 'USED' : 'NEW'} onChange={(event) => setIsUsed(event.target.value === 'USED')}>
-          <option>NEW</option>
-          <option>USED</option>
-        </select>
-      </label>
-      {isUsed && <label>Condition notes<textarea name="notes" required /></label>}
-      <Input label="Price" name="price" type="number" step=".01" min=".01" max="99999999.99" required />
-      <Input label="Stock" name="stock" type="number" step="1" min="0" required />
-      <Input
-        label={isUsed ? 'Photograph of this used part' : 'Product photograph'}
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        required
-        onChange={(event) => choosePhoto(event.target.files?.[0] ?? null)}
-      />
-      {previewUrl && <img src={previewUrl} width={160} alt="Product preview" />}
+        <div className="product-form__vehicles stack">
+          {vehicleRowIds.map((rowId) => (
+            <VehicleCompatibility key={rowId} onRemove={() => removeVehicleRow(rowId)} />
+          ))}
+          <div className="row"><Button variant="secondary" onClick={addVehicleRow}>Add compatible vehicle</Button></div>
+        </div>
 
-      {vehicleRowIds.map((rowId) => (
-        <VehicleCompatibility key={rowId} onRemove={() => removeVehicleRow(rowId)} />
-      ))}
-      <Button onClick={addVehicleRow}>Add compatible vehicle</Button>
-      <Button type="submit" loading={isSaving}>Create product</Button>
-      <p role="status">{message}</p>
+        <div className="product-form__footer row">
+          <Button type="submit" loading={isSaving}>Create product</Button>
+          <p className="form-message" role="status">{message}</p>
+        </div>
+      </div>
     </form>
   );
 }

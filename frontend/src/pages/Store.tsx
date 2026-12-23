@@ -1,22 +1,29 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
-import { Button, DataState, Input } from '@/components/ui';
+import { Button, DataState, Input, StatusBadge, Textarea } from '@/components/ui';
 import { useSession } from '@/context/Session';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import { api } from '@/lib/api';
 
-export default function Store() {
+export default function Store({ dashboard = false }: { dashboard?: boolean }) {
   const { state: session } = useSession();
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState('');
+  usePageTitle('Store profile');
+  const pageClass = dashboard ? 'form-panel stack stack--lg' : 'container page account-page';
 
   if (session.status !== 'success') {
-    return <DataState state={session} onRetry={session.reload}>{() => null}</DataState>;
+    return (
+      <div className={pageClass}>
+        <div className="panel"><DataState state={session} onRetry={session.reload}>{() => null}</DataState></div>
+      </div>
+    );
   }
   if (!session.data) {
     return <Navigate to="/login" replace />;
   }
   if (session.data.user.role !== 'SELLER') {
-    return <h1>Seller account required</h1>;
+    return <div className={pageClass}><div className="panel"><h1>Seller account required</h1></div></div>;
   }
 
   const profile = session.data.seller_profile;
@@ -48,19 +55,21 @@ export default function Store() {
   }
 
   return (
-    <section className="container page stack">
-      <h1>Store profile</h1>
-      <p>{profile?.approval_status}</p>
-
-      <form className="stack" onSubmit={handleSave}>
-        <Input label="Store name" name="store_name" defaultValue={profile?.store_name} required maxLength={150} />
-        <Input label="Phone" name="phone" defaultValue={profile?.phone} required maxLength={20} />
-        <Input label="Location" name="location" defaultValue={profile?.location} required maxLength={255} />
-        <label>Description<textarea name="description" defaultValue={profile?.description ?? ''} /></label>
-        <Button type="submit" loading={isSaving}>Save store</Button>
-      </form>
-
-      <p role="status">{message}</p>
-    </section>
+    <div className={pageClass}>
+      <section className={dashboard ? 'stack stack--lg' : 'panel stack stack--lg'}>
+        <header className="account-page__heading">
+          <h1>Store profile</h1>
+          {profile && <StatusBadge status={profile.approval_status} />}
+        </header>
+        <form className={dashboard ? 'panel stack' : 'stack'} onSubmit={handleSave}>
+          <Input label="Store name" name="store_name" defaultValue={profile?.store_name} required maxLength={150} />
+          <Input label="Phone" name="phone" defaultValue={profile?.phone} required maxLength={20} />
+          <Input label="Location" name="location" defaultValue={profile?.location} required maxLength={255} />
+          <Textarea label="Description" name="description" defaultValue={profile?.description ?? ''} />
+          <div className="row"><Button type="submit" loading={isSaving}>Save store</Button></div>
+          <p className="form-message" role="status">{message}</p>
+        </form>
+      </section>
+    </div>
   );
 }

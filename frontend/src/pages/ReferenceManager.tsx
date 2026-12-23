@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Button, Input } from '@/components/ui';
+import { Button, Input, StatusBadge, Textarea, type Column } from '@/components/ui';
 import ReferenceSelect from '@/components/ui/ReferenceSelect';
 import { api } from '@/lib/api';
 import ManagementList, { ConfirmAction } from './ManagementList';
@@ -32,12 +32,13 @@ export default function ReferenceManager({
   const manufacturerFilter = useMemo<Record<string, string> | undefined>(() => {
     return manufacturerId ? { make_id: manufacturerId } : undefined;
   }, [manufacturerId]);
-  const headings = hasDescription ? ['Name', 'Description', 'Status'] : ['Name', 'Status'];
-
-  function entryCells(entry: ReferenceEntry) {
-    const status = entry.is_active ? 'Active' : 'Archived';
-    return hasDescription ? [entry.name, entry.description, status] : [entry.name, status];
+  const columns: Column<ReferenceEntry>[] = [
+    { label: 'Name', className: 'table-primary', cell: (entry) => entry.name },
+  ];
+  if (hasDescription) {
+    columns.push({ label: 'Description', cell: (entry) => entry.description });
   }
+  columns.push({ label: 'Status', cell: (entry) => <StatusBadge status={entry.is_active ? 'ACTIVE' : 'ARCHIVED'} /> });
 
   function entryActions(entry: ReferenceEntry, reload: () => void) {
     const actionLabel = entry.is_active ? 'Archive' : 'Restore';
@@ -49,8 +50,8 @@ export default function ReferenceManager({
 
     return (
       <>
-        <Button onClick={() => setEditingEntry(entry)}>Edit</Button>
-        <ConfirmAction label={`${actionLabel} ${entry.name}`} onConfirm={changeActiveStatus} />
+        <Button size="sm" variant="ghost" onClick={() => setEditingEntry(entry)}>Edit</Button>
+        <ConfirmAction label={actionLabel} subject={entry.name} onConfirm={changeActiveStatus} />
       </>
     );
   }
@@ -91,40 +92,48 @@ export default function ReferenceManager({
   }
 
   return (
-    <>
-      {managesModels && (
-        <ReferenceSelect
-          path="/car-makes"
-          label="Filter by manufacturer"
-          value={manufacturerId}
-          onChange={setManufacturerId}
-        />
-      )}
+    <div className="stack stack--lg">
       <ManagementList<ReferenceEntry>
-        key={manufacturerId}
         title={title}
         path={path}
         version={listVersion}
         extraParams={manufacturerFilter}
-        filters={{ is_active: ['true', 'false'] }}
-        headings={headings}
-        cells={entryCells}
+        extraFilters={managesModels ? (resetFilters) => (
+          <ReferenceSelect
+            path="/car-makes"
+            label="Filter by manufacturer"
+            placeholder="All"
+            value={manufacturerId}
+            onChange={(value) => {
+              setManufacturerId(value);
+              resetFilters();
+            }}
+          />
+        ) : undefined}
+        filters={[{
+          name: 'is_active',
+          label: 'Status',
+          options: [{ value: 'true', label: 'Active' }, { value: 'false', label: 'Archived' }],
+        }]}
+        columns={columns}
         actions={entryActions}
       />
 
-      <form key={`${editingEntry?.id ?? 'new'}-${listVersion}`} className="stack" onSubmit={handleSave}>
+      <form key={`${editingEntry?.id ?? 'new'}-${listVersion}`} className="panel form-panel stack" onSubmit={handleSave}>
         <h2>{editingEntry ? 'Edit' : 'Create'}</h2>
-        <Input label="Name" name="name" defaultValue={editingEntry?.name} maxLength={100} required />
+        <Input label="Name" name="name" defaultValue={editingEntry?.name} maxLength={100} autoFocus={Boolean(editingEntry)} required />
         {hasDescription && (
-          <Input label="Description" name="description" defaultValue={editingEntry?.description ?? ''} />
+          <Textarea label="Description" name="description" defaultValue={editingEntry?.description ?? ''} />
         )}
         {managesModels && !editingEntry && (
           <ReferenceSelect label="Manufacturer" name="make_id" path="/car-makes" required />
         )}
-        <Button type="submit" loading={isSaving}>Save</Button>
-        {editingEntry && <button type="button" onClick={() => setEditingEntry(null)}>Cancel</button>}
+        <div className="row">
+          <Button type="submit" loading={isSaving}>Save</Button>
+          {editingEntry && <Button variant="ghost" onClick={() => setEditingEntry(null)}>Cancel</Button>}
+        </div>
+        <p className="form-message" role="status">{message}</p>
       </form>
-      <p role="status">{message}</p>
-    </>
+    </div>
   );
 }

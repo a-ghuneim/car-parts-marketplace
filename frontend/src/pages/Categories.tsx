@@ -42,7 +42,7 @@ export default function Categories() {
 function CategoriesSkeleton() {
   return (
     <div className="categories">
-      {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} height={150} />)}
+      {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} height="var(--category-card-height)" />)}
     </div>
   );
 }

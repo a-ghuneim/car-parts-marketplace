@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
+import { StatusBadge } from '@/components/ui';
 import ReferenceSelect from '@/components/ui/ReferenceSelect';
+import { formatEnumLabel, money } from '@/lib/format';
 import ManagementList from './ManagementList';
 
 interface Product {
@@ -21,25 +23,38 @@ export default function SellerProducts() {
   }, [categoryId]);
 
   return (
-    <>
-      <ReferenceSelect label="Category" path="/categories" value={categoryId} onChange={setCategoryId} />
-      <ManagementList<Product>
-        key={categoryId}
-        title="My listings"
-        path="/seller/products"
-        extraParams={categoryFilter}
-        filters={{ condition: ['NEW', 'USED'], status: ['ACTIVE', 'ARCHIVED', 'REMOVED'] }}
-        headings={['Photo', 'Product', 'Category', 'Condition', 'Price', 'Stock', 'Status']}
-        cells={(product) => [
-          <img src={new URL(product.image_url, apiOrigin).href} width={60} alt={product.name} />,
-          product.name,
-          product.category.name,
-          product.condition,
-          product.price,
-          product.stock,
-          product.status,
-        ]}
-      />
-    </>
+    <ManagementList<Product>
+      title="My listings"
+      path="/seller/products"
+      extraParams={categoryFilter}
+      extraFilters={(resetFilters) => (
+        <ReferenceSelect
+          label="Category"
+          placeholder="All"
+          path="/categories"
+          value={categoryId}
+          onChange={(value) => {
+            setCategoryId(value);
+            resetFilters();
+          }}
+        />
+      )}
+      filters={[
+        { name: 'condition', label: 'Condition', options: ['NEW', 'USED'] },
+        { name: 'status', label: 'Status', options: ['ACTIVE', 'ARCHIVED', 'REMOVED'] },
+      ]}
+      columns={[
+        {
+          label: 'Photo',
+          cell: (product) => <img className="listing-photo" src={new URL(product.image_url, apiOrigin).href} alt="" />,
+        },
+        { label: 'Product', className: 'table-primary', cell: (product) => product.name },
+        { label: 'Category', cell: (product) => product.category.name },
+        { label: 'Condition', cell: (product) => formatEnumLabel(product.condition) },
+        { label: 'Price', className: 'table-number', cell: (product) => money(Number(product.price)) },
+        { label: 'Stock', className: 'table-number', cell: (product) => product.stock },
+        { label: 'Status', cell: (product) => <StatusBadge status={product.status} /> },
+      ]}
+    />
   );
 }

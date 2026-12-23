@@ -1,0 +1,20 @@
+.product-form { max-width: 56rem; }
+.product-form .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.product-form .product-form__inventory { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.product-form__preview { border-radius: var(--radius-control); }
+.product-form__vehicles, .product-form__footer { border-top: 1px solid var(--line); padding-top: var(--section-gap); }
+
+.compatibility-fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+
+.compatibility-fieldset legend { padding-inline: var(--space-2); font-weight: 650; }
+
+@media (max-width: 639px) {
+  .product-form :is(.form-grid, .product-form__inventory) { grid-template-columns: minmax(0, 1fr); }
+  .product-form__footer .btn { width: 100%; }
+}

@@ -40,14 +40,16 @@ export default function Login() {
   }
 
   return (
-    <div className="container page stack">
-      <h1>Log in</h1>
-      <form className="stack" style={{ maxWidth: '28rem' }} onSubmit={handleSubmit}>
-        <Input label="Email" name="email" type="email" autoComplete="username" required />
-        <Input label="Password" name="password" type="password" autoComplete="current-password" required />
-        {errorMessage && <p role="alert">{errorMessage}</p>}
-        <Button type="submit" loading={isSubmitting}>Log in</Button>
-      </form>
+    <div className="container page account-page">
+      <section className="panel stack stack--lg">
+        <h1>Log in</h1>
+        <form className="stack" onSubmit={handleSubmit}>
+          <Input label="Email" name="email" type="email" autoComplete="username" required />
+          <Input label="Password" name="password" type="password" autoComplete="current-password" required />
+          {errorMessage && <p className="form-message" role="alert">{errorMessage}</p>}
+          <Button type="submit" loading={isSubmitting}>Log in</Button>
+        </form>
+      </section>
     </div>
   );
 }

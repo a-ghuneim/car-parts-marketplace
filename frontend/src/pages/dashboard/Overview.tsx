@@ -72,10 +72,10 @@ export default function Overview({ role }: { role: DashboardRole }) {
       <DataState state={overview} onRetry={overview.reload} skeleton={<OverviewSkeleton />}>
         {({ stats, tasks }) => (
           <div className="overview">
-            <section className="panel overview__stats" aria-label="Totals">
+            <section className="overview__stats" aria-label="Totals">
               <dl>
                 {stats.map((stat) => (
-                  <div key={stat.label} className="stat">
+                  <div key={stat.label} className="panel stat">
                     <dt>{stat.label}</dt>
                     <dd>{stat.value}</dd>
                   </div>

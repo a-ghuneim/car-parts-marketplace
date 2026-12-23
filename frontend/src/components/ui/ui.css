@@ -123,6 +123,77 @@ input[type='number'].control { appearance: textfield; }
 input[type='number'].control::-webkit-inner-spin-button { display: none; }
 input[type='search']::-webkit-search-cancel-button { cursor: pointer; }
 
+input[type='file'].control::file-selector-button {
+  margin-inline-end: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: calc(var(--radius-control) - 2px);
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ---------- Tables ---------- */
+.table-scroll { overflow-x: auto; }
+.table-scroll:focus-visible { outline-offset: -3px; }
+.ui-table { width: 100%; border-collapse: collapse; text-align: left; }
+.ui-table :is(th, td) { padding: var(--space-3) clamp(0.75rem, 1.2vw, 1.25rem); }
+.ui-table th { background: var(--bg); color: var(--steel); font-size: var(--text-sm); font-weight: 700; white-space: nowrap; }
+.ui-table td { border-top: 1px solid var(--line); font-size: 0.9375rem; }
+.ui-table tbody tr:hover { background: color-mix(in srgb, var(--bg) 45%, var(--surface)); }
+.ui-table .table-number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ui-table .table-primary { font-weight: 650; }
+.table-cell-label { display: none; }
+.table-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.table-actions [role='alert'] { font-size: var(--text-sm); }
+
+@media (min-width: 601px) {
+  .ui-table :is(th, td):first-child { padding-inline-start: var(--panel-padding); }
+  .ui-table :is(th, td):last-child { padding-inline-end: var(--panel-padding); }
+}
+
+@media (max-width: 600px) {
+  .ui-table, .ui-table tbody { display: block; }
+  .ui-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ui-table tbody tr {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--panel-padding);
+    border-top: 1px solid var(--line);
+  }
+  .ui-table tbody td {
+    display: grid;
+    grid-template-columns: minmax(4.75rem, 26%) minmax(0, 1fr);
+    align-items: baseline;
+    gap: var(--space-3);
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  .ui-table td:has(> .table-cell-value:empty), .ui-table td:has(.table-actions:empty) { display: none; }
+  .ui-table td.table-primary { display: block; order: -1; padding-bottom: var(--space-2); font-size: var(--text-md); }
+  .table-primary .table-cell-label { display: none; }
+  .table-cell-label { display: block; color: var(--steel); font-size: var(--text-sm); font-weight: 600; }
+  .table-cell-value { min-width: 0; overflow-wrap: anywhere; }
+}
+
+.status-badge {
+  display: inline-block;
+  width: fit-content;
+  padding: 3px var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--steel);
+  font-size: var(--text-sm);
+  font-weight: 650;
+  white-space: nowrap;
+}
+.status-badge--positive { background: var(--success-tint); color: var(--success-strong); }
+.status-badge--pending { background: var(--warning-tint); color: var(--warning-strong); }
+.status-badge--negative { background: var(--danger-tint); color: var(--danger-strong); }
+
 /* ---------- Checkbox and switch ---------- */
 .toggle { position: relative; display: inline-flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
 .toggle:has(:disabled) { opacity: 0.5; cursor: not-allowed; }

@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { StatusBadge } from '@/components/ui';
 import { api } from '@/lib/api';
+import { formatEnumLabel } from '@/lib/format';
 import ManagementList, { ConfirmAction } from './ManagementList';
 
 interface User {
@@ -28,20 +30,27 @@ export default function AdminUsers() {
       reload();
     }
 
-    return <ConfirmAction label={`${actionLabel} ${user.name}`} onConfirm={updateStatus} />;
+    return <ConfirmAction label={actionLabel} subject={user.name} onConfirm={updateStatus} />;
   }
 
   return (
-    <>
+    <div className="stack">
       <ManagementList<User>
         title="Users"
         path="/admin/users"
-        filters={{ role: ['CUSTOMER', 'SELLER', 'ADMIN'], status: ['ACTIVE', 'SUSPENDED'] }}
-        headings={['Name', 'Email', 'Role', 'Status']}
-        cells={(user) => [user.name, user.email, user.role, user.status]}
+        filters={[
+          { name: 'role', label: 'Role', options: ['CUSTOMER', 'SELLER', 'ADMIN'] },
+          { name: 'status', label: 'Status', options: ['ACTIVE', 'SUSPENDED'] },
+        ]}
+        columns={[
+          { label: 'Name', className: 'table-primary', cell: (user) => user.name },
+          { label: 'Email', cell: (user) => user.email },
+          { label: 'Role', cell: (user) => formatEnumLabel(user.role) },
+          { label: 'Status', cell: (user) => <StatusBadge status={user.status} /> },
+        ]}
         actions={statusAction}
       />
-      <p role="status">{message}</p>
-    </>
+      <p className="form-message" role="status">{message}</p>
+    </div>
   );
 }

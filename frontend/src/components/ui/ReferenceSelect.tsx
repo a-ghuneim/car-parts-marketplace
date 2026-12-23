@@ -1,6 +1,8 @@
 import { useCallback } from 'react';
 import { api } from '@/lib/api';
 import { useAsync } from '@/hooks/useAsync';
+import Button from './Button';
+import Select from './Select';
 
 interface ReferenceOption {
   id: number;
@@ -14,10 +16,11 @@ interface ReferenceSelectProps {
   value?: string;
   defaultValue?: string;
   required?: boolean;
+  placeholder?: string;
   onChange?: (value: string) => void;
 }
 
-export default function ReferenceSelect({ path, label, onChange, ...selectProps }: ReferenceSelectProps) {
+export default function ReferenceSelect({ path, label, placeholder, onChange, ...selectProps }: ReferenceSelectProps) {
   const loadOptions = useCallback(async (signal: AbortSignal) => {
     if (!path) {
       return [];
@@ -28,18 +31,21 @@ export default function ReferenceSelect({ path, label, onChange, ...selectProps 
   }, [path]);
 
   const options = useAsync(loadOptions);
-  const placeholder = options.status === 'loading' ? 'Loading…' : `Choose ${label.toLowerCase()}`;
+  const prompt = options.status === 'loading' ? 'Loading…' : placeholder ?? `Choose ${label.toLowerCase()}`;
+  const choices = options.data?.map((option) => ({ value: String(option.id), label: option.name })) ?? [];
 
   return (
-    <label>
-      {label}{' '}
-      <select {...selectProps} onChange={(event) => onChange?.(event.target.value)}>
-        <option value="">{placeholder}</option>
-        {options.data?.map((option) => (
-          <option key={option.id} value={option.id}>{option.name}</option>
-        ))}
-      </select>
-      {options.error && <button type="button" onClick={options.reload}>Retry {label}</button>}
-    </label>
+    <div className="field">
+      <Select
+        {...selectProps}
+        label={label}
+        options={choices}
+        placeholder={prompt}
+        onChange={(event) => onChange?.(event.target.value)}
+      />
+      {options.error && (
+        <div><Button size="sm" variant="ghost" onClick={options.reload}>Retry {label.toLowerCase()}</Button></div>
+      )}
+    </div>
   );
 }

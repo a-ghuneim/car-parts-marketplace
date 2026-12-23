@@ -15,5 +15,7 @@ export { default as SegmentedControl } from './SegmentedControl';
 export { default as Select } from './Select';
 export type { Option } from './Select';
 export { default as Skeleton } from './Skeleton';
+export { default as StatusBadge } from './StatusBadge';
 export { default as Textarea } from './Textarea';
 export { default as Table } from './Table';
+export type { Column } from './Table';

@@ -2,11 +2,15 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 import { Button, DataState } from '@/components/ui';
 import { adminNav, sellerNav } from '@/config/navigation';
 import { dashboardPath, useSession } from '@/context/Session';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import DashboardLayout from './DashboardLayout';
 
 export default function ProtectedLayout({ admin = false }: { admin?: boolean }) {
   const { state: session } = useSession();
   const location = useLocation();
+  const requiredDashboard = admin ? '/admin' : '/dashboard';
+  const accessDenied = Boolean(session.data && dashboardPath(session.data) !== requiredDashboard);
+  usePageTitle(accessDenied ? 'Access denied' : undefined);
 
   if (session.status !== 'success') {
     return (
@@ -22,19 +26,19 @@ export default function ProtectedLayout({ admin = false }: { admin?: boolean }) 
   }
 
   const { user } = session.data;
-  const requiredDashboard = admin ? '/admin' : '/dashboard';
-
-  if (dashboardPath(session.data) !== requiredDashboard) {
+  if (accessDenied) {
     const needsApproval = !admin && user.role === 'SELLER';
     const message = needsApproval
       ? 'Seller approval is required to open this dashboard.'
       : 'Your account does not have access to this dashboard.';
 
     return (
-      <main className="container page stack">
-        <h1>Access denied</h1>
-        <p>{message}</p>
-        <Button as={Link} to="/">Back to marketplace</Button>
+      <main className="container page account-page">
+        <section className="panel stack">
+          <h1>Access denied</h1>
+          <p>{message}</p>
+          <div className="row"><Button as={Link} to="/">Back to marketplace</Button></div>
+        </section>
       </main>
     );
   }
