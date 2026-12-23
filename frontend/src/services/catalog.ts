@@ -6,12 +6,27 @@ interface CatalogEntry {
   name: string;
 }
 
+// The API has no icon field, so each category name maps to a drawing in PartGlyph.tsx.
+// Names not listed here show the default nut.
+const categoryIcons: Record<string, string> = {
+  bodywork: 'door',
+  brakes: 'disc',
+  cooling: 'radiator',
+  electrical: 'battery',
+  filters: 'filter',
+  lighting: 'headlight',
+  suspension: 'shock',
+  wheels: 'rim',
+};
+
+const categoryIcon = (name: string) => categoryIcons[name.trim().toLowerCase()] ?? null;
+
 export async function getCategories(signal: AbortSignal): Promise<Category[]> {
   const { data } = await api.get<{ data: CatalogEntry[] }>('/categories', { signal });
   return data.map((category) => ({
     ...category,
     slug: String(category.id),
-    icon: null,
+    icon: categoryIcon(category.name),
     subcategories: [],
   }));
 }
