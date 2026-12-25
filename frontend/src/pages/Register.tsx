@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Input, Select } from '@/components/ui';
+import { Button, Input, PasswordInput, Select } from '@/components/ui';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { api, ApiError } from '@/lib/api';
 
@@ -26,6 +26,13 @@ export default function Register() {
     }
 
     const phone = String(formData.get('phone') ?? '').trim();
+    const password = String(formData.get('password') ?? '');
+    const confirmPassword = String(formData.get('confirmPassword') ?? '');
+
+    if (password !== confirmPassword) {
+      setErrors({ confirmPassword: 'Passwords do not match.' });
+      return;
+    }
 
     setErrors({});
     setIsSubmitting(true);
@@ -33,7 +40,8 @@ export default function Register() {
       const response = await api.post<{ message: string }>('/auth/register', {
         name,
         email: formData.get('email'),
-        password: String(formData.get('password') ?? ''),
+        password,
+        confirmPassword,
         role: formData.get('role'),
         // JSON leaves out this field when the phone number is blank.
         phone: phone || undefined,
@@ -81,16 +89,24 @@ export default function Register() {
               required
               error={errors.email}
             />
-            <Input
+            <PasswordInput
               label="Password"
               name="password"
-              type="password"
               autoComplete="new-password"
               minLength={8}
               maxLength={128}
               required
               hint="Use 8 to 128 characters."
               error={errors.password}
+            />
+            <PasswordInput
+              label="Confirm password"
+              name="confirmPassword"
+              autoComplete="new-password"
+              minLength={8}
+              maxLength={128}
+              required
+              error={errors.confirmPassword}
             />
             <Select
               label="Account type"
