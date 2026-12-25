@@ -14,6 +14,7 @@ import Profile from '@/pages/Profile';
 import ReferenceManager from '@/pages/ReferenceManager';
 import Register from '@/pages/Register';
 import SellerProducts from '@/pages/SellerProducts';
+import Shop from '@/pages/Shop';
 import Store from '@/pages/Store';
 
 // Bigger pages download only when someone opens them
@@ -30,7 +31,7 @@ export default function App() {
           {/* Public marketplace */}
           <Route element={<MarketplaceLayout />}>
             <Route index element={<Home />} />
-            <Route path="shop" element={<Placeholder title="Shop parts" />} />
+            <Route path="shop" element={<Shop />} />
             <Route path="categories" element={<Categories />} />
             <Route path="cart" element={<Cart />} />
             <Route path="sell" element={<Store />} />

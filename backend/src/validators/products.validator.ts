@@ -11,6 +11,29 @@ export const productFilters = paginationSchema.extend({
   status: z.enum(["ACTIVE", "ARCHIVED", "REMOVED"]).optional(),
 });
 
+const decimalPrice = z.string()
+  .regex(/^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/)
+  .refine(value => Number(value) <= 99_999_999.99);
+
+export const publicProductFilters = paginationSchema.extend({
+  search: z.string().trim().max(200).optional(),
+  category_id: idParamSchema.shape.id.optional(),
+  condition: condition.optional(),
+  min_price: decimalPrice.optional(),
+  max_price: decimalPrice.optional(),
+  in_stock: z.enum(["true", "false"]).transform(value => value === "true").optional(),
+  make_id: idParamSchema.shape.id.optional(),
+  model_id: idParamSchema.shape.id.optional(),
+  year: z.string().regex(/^(?:19\d{2}|20\d{2}|2100)$/).transform(Number).optional(),
+  sort: z.enum(["newest", "price_asc", "price_desc"]).prefault("newest"),
+}).refine(value => !value.min_price || !value.max_price || Number(value.min_price) <= Number(value.max_price), {
+  message: "Minimum price must not exceed maximum price",
+  path: ["min_price"],
+}).refine(value => !value.year || value.model_id, {
+  message: "Year requires model_id",
+  path: ["year"],
+});
+
 const year = z.number().int().min(1900).max(32_767);
 const compatibility = z.strictObject({
   car_model_id: databaseIdSchema,
@@ -59,4 +82,5 @@ export function parseProductData(data: string) {
 }
 
 export type ProductFilters = z.infer<typeof productFilters>;
+export type PublicProductFilters = z.infer<typeof publicProductFilters>;
 export type ProductInput = z.infer<typeof productSchema>;

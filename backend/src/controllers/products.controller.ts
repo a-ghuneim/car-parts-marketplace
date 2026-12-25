@@ -1,6 +1,20 @@
 import type { Request, Response } from "express";
 import { AppError } from "../errors/AppError.js";
-import { createProduct, getProduct, listSellerProducts } from "../services/products.service.js";
+import {
+  createProduct,
+  getProduct,
+  getPublicProduct,
+  listPublicProducts,
+  listSellerProducts,
+} from "../services/products.service.js";
+
+export async function publicProducts(_req: Request, res: Response): Promise<void> {
+  res.json(await listPublicProducts(res.locals.query));
+}
+
+export async function publicProduct(_req: Request, res: Response): Promise<void> {
+  res.json({ success: true, data: await getPublicProduct(res.locals.params.id) });
+}
 
 export async function createListing(req: Request, res: Response): Promise<void> {
   if (!req.file) throw new AppError(400, "Product photograph required");
