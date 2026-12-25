@@ -1,0 +1,89 @@
+import { useCallback } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { Button, DataState, Skeleton } from '@/components/ui';
+import { useAsync } from '@/hooks/useAsync';
+import { usePageTitle } from '@/hooks/usePageTitle';
+import { api } from '@/lib/api';
+import { formatEnumLabel, money } from '@/lib/format';
+import './product-details.css';
+
+interface ProductDetailsData {
+  id: number;
+  name: string;
+  description: string;
+  part_number: string | null;
+  condition: string;
+  condition_notes: string | null;
+  price: string;
+  stock: number;
+  image_url: string;
+  category: { name: string };
+  seller: { store_name: string; location: string };
+  compatibilities: {
+    car_make: string;
+    car_model: string;
+    year_from: number;
+    year_to: number;
+  }[];
+}
+
+export default function ProductDetails() {
+  const { id = '' } = useParams();
+  const loadProduct = useCallback(async (signal: AbortSignal) => {
+    const response = await api.get<{ data: ProductDetailsData }>(`/products/${id}`, { signal });
+    return response.data;
+  }, [id]);
+  const product = useAsync(loadProduct);
+  usePageTitle(product.status === 'success' ? product.data.name : 'Product details');
+  const apiOrigin = new URL(import.meta.env.VITE_API_URL ?? '/api', window.location.origin).origin;
+
+  return (
+    <section className="container page stack stack--lg">
+      <Button as={Link} to="/shop" variant="ghost" size="sm">Back to shop</Button>
+      <DataState
+        state={product}
+        onRetry={product.reload}
+        skeleton={<Skeleton height={360} />}
+      >
+        {(item) => (
+          <article className="panel product-details">
+            <img
+              className="product-details__image"
+              src={new URL(item.image_url, apiOrigin).href}
+              alt={`${item.name} product`}
+            />
+            <div className="product-details__body stack">
+              <p className="product-details__category">{item.category.name}</p>
+              <h1>{item.name}</h1>
+              <p>{formatEnumLabel(item.condition)}</p>
+              {item.part_number && <p>OEM / part number: {item.part_number}</p>}
+              <p className="product-details__price">{money(Number(item.price))}</p>
+              <p>{item.stock > 0 ? `${item.stock} in stock` : 'Out of stock'}</p>
+              <p>{item.description}</p>
+              {item.condition === 'USED' && (
+                <section className="product-details__condition stack">
+                  <h2>Used part condition and known defects</h2>
+                  <p>{item.condition_notes}</p>
+                </section>
+              )}
+              <p>Sold by {item.seller.store_name} · {item.seller.location}</p>
+              {item.compatibilities.length > 0 && (
+                <section className="stack">
+                  <h2>Seller-declared vehicle compatibility</h2>
+                  <p>Verify fitment with the seller before purchase.</p>
+                  <ul>
+                    {item.compatibilities.map((vehicle) => (
+                      <li key={`${vehicle.car_make}-${vehicle.car_model}-${vehicle.year_from}-${vehicle.year_to}`}>
+                        {vehicle.car_make} {vehicle.car_model}, {vehicle.year_from}–{vehicle.year_to}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </div>
+          </article>
+        )}
+      </DataState>
+    </section>
+  );
+}

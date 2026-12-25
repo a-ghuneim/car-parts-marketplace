@@ -11,6 +11,7 @@ import Login from '@/pages/Login';
 import NotFound from '@/pages/NotFound';
 import Placeholder from '@/pages/Placeholder';
 import Profile from '@/pages/Profile';
+import ProductDetails from '@/pages/ProductDetails';
 import ReferenceManager from '@/pages/ReferenceManager';
 import Register from '@/pages/Register';
 import SellerProducts from '@/pages/SellerProducts';
@@ -32,6 +33,7 @@ export default function App() {
           <Route element={<MarketplaceLayout />}>
             <Route index element={<Home />} />
             <Route path="shop" element={<Shop />} />
+            <Route path="products/:id" element={<ProductDetails />} />
             <Route path="categories" element={<Categories />} />
             <Route path="cart" element={<Cart />} />
             <Route path="sell" element={<Store />} />
@@ -50,6 +52,7 @@ export default function App() {
             <Route index element={<Overview role="seller" />} />
             <Route path="listings" element={<SellerProducts />} />
             <Route path="listings/new" element={<CreateProduct />} />
+            <Route path="listings/:id" element={<CreateProduct />} />
             <Route path="orders" element={<Placeholder title="Orders" />} />
             <Route path="settings" element={<Store dashboard />} />
             <Route path="*" element={<NotFound />} />

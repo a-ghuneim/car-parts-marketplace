@@ -9,8 +9,10 @@ import { AppError } from "../errors/AppError.js";
 import type {
   ProductFilters,
   ProductInput,
+  ProductPatchInput,
   PublicProductFilters,
 } from "../validators/products.validator.js";
+import { validateProductInput } from "../validators/products.validator.js";
 import { listPage } from "./pagination.service.js";
 
 function productSummary(connection: Knex, sellerId: number) {
@@ -209,6 +211,7 @@ export async function getProduct(sellerId: number, productId: number, connection
     .select(
       "f.id",
       "f.car_model_id",
+      "m.make_id as car_make_id",
       "m.name as car_model",
       "b.name as car_make",
       "f.year_from",
@@ -233,55 +236,82 @@ async function prepareImage(originalImage: Buffer) {
   }
 }
 
-export async function createProduct(sellerId: number, input: ProductInput, buffer: Buffer) {
-  const image = await prepareImage(buffer);
+function createImageUpload(image: Buffer) {
   const filename = `${randomUUID()}.webp`;
-  const filePath = resolve(uploadDirectory, filename);
+  return { image, filename, filePath: resolve(uploadDirectory, filename), imageUrl: `/uploads/${filename}` };
+}
+
+async function validateProductReferences(transaction: Knex.Transaction, sellerId: number, input: ProductInput) {
+  const seller = await transaction("seller_profiles as s")
+    .join("users as u", "s.user_id", "u.id")
+    .where({
+      "s.id": sellerId,
+      "s.approval_status": "approved",
+      "u.status": "active",
+      "u.role": "seller",
+    })
+    .forShare()
+    .first("s.id");
+  if (!seller) {
+    throw new AppError(403, "Approved seller required");
+  }
+
+  const category = await transaction("categories")
+    .where({ id: input.category_id, is_active: true })
+    .forShare()
+    .first("id");
+  if (!category) {
+    throw new AppError(400, "Active category required");
+  }
+
+  const modelIds = new Set(input.compatibilities.map(vehicle => vehicle.car_model_id));
+  const models = await transaction("car_models as m")
+    .join("car_makes as b", "b.id", "m.make_id")
+    .whereIn("m.id", [...modelIds])
+    .where({ "m.is_active": true, "b.is_active": true })
+    .forShare()
+    .select("m.id");
+  if (models.length !== modelIds.size) {
+    throw new AppError(400, "Active models and manufacturers required");
+  }
+
+  return seller;
+}
+
+function generatedImagePath(imageUrl: string) {
+  const filename = imageUrl.replace(/^\/uploads\//, "");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/i.test(filename)) {
+    return null;
+  }
+  return resolve(uploadDirectory, filename);
+}
+
+async function removeReplacedImage(imageUrl: string) {
+  const oldImagePath = generatedImagePath(imageUrl);
+  if (oldImagePath) {
+    try {
+      await rm(oldImagePath, { force: true });
+    } catch (error) {
+      console.error("Unable to remove replaced product image", error);
+    }
+  }
+}
+
+export async function createProduct(sellerId: number, input: ProductInput, buffer: Buffer) {
+  const upload = createImageUpload(await prepareImage(buffer));
   const { compatibilities, condition, ...values } = input;
   await mkdir(uploadDirectory, { recursive: true });
 
   try {
     return await db.transaction(async transaction => {
-      // Lock these records so their status stays valid until the listing is saved.
-      const seller = await transaction("seller_profiles as s")
-        .join("users as u", "s.user_id", "u.id")
-        .where({
-          "s.id": sellerId,
-          "s.approval_status": "approved",
-          "u.status": "active",
-          "u.role": "seller",
-        })
-        .forShare()
-        .first("s.id");
-      if (!seller) {
-        throw new AppError(403, "Approved seller required");
-      }
-
-      const category = await transaction("categories")
-        .where({ id: values.category_id, is_active: true })
-        .forShare()
-        .first("id");
-      if (!category) {
-        throw new AppError(400, "Active category required");
-      }
-
-      const modelIds = new Set(compatibilities.map(vehicle => vehicle.car_model_id));
-      const models = await transaction("car_models as m")
-        .join("car_makes as b", "b.id", "m.make_id")
-        .whereIn("m.id", [...modelIds])
-        .where({ "m.is_active": true, "b.is_active": true })
-        .forShare()
-        .select("m.id");
-      if (models.length !== modelIds.size) {
-        throw new AppError(400, "Active models and manufacturers required");
-      }
+      const seller = await validateProductReferences(transaction, sellerId, input);
 
       const [{ id: productId }] = await transaction("products")
         .insert({
           ...values,
           condition: condition.toLowerCase(),
           seller_id: seller.id,
-          image_url: `/uploads/${filename}`,
+          image_url: upload.imageUrl,
         })
         .returning("id");
 
@@ -290,11 +320,110 @@ export async function createProduct(sellerId: number, input: ProductInput, buffe
         await transaction("product_compatibilities").insert(vehicleRows);
       }
 
-      await writeFile(filePath, image, { flag: "wx" });
+      await writeFile(upload.filePath, upload.image, { flag: "wx" });
       return getProduct(seller.id, productId, transaction);
     });
   } catch (error) {
-    await rm(filePath, { force: true });
+    try {
+      await rm(upload.filePath, { force: true });
+    } catch (cleanupError) {
+      console.error("Unable to clean up failed product image upload", cleanupError);
+    }
+    throw error;
+  }
+}
+
+export async function updateProduct(
+  sellerId: number,
+  productId: number,
+  patch: ProductPatchInput,
+  buffer?: Buffer,
+) {
+  if (Object.keys(patch).length === 0 && !buffer) {
+    throw new AppError(400, "Provide product changes or a replacement image");
+  }
+
+  const upload = buffer ? createImageUpload(await prepareImage(buffer)) : null;
+  if (upload) {
+    await mkdir(uploadDirectory, { recursive: true });
+  }
+
+  let replacedImageUrl: string | null = null;
+  try {
+    const product = await db.transaction(async transaction => {
+      const existing = await transaction("products")
+        .where({ id: productId, seller_id: sellerId })
+        .forUpdate()
+        .first();
+      if (!existing || existing.status === "removed") {
+        throw new AppError(404, "Product not found");
+      }
+
+      const currentCompatibilities = patch.compatibilities === undefined
+        ? await transaction("product_compatibilities")
+          .where({ product_id: productId })
+          .select("car_model_id", "year_from", "year_to")
+        : patch.compatibilities;
+      const conditionNotes = patch.condition === "NEW" && patch.condition_notes === undefined
+        ? null
+        : patch.condition_notes ?? existing.condition_notes;
+      const input = validateProductInput({
+        name: patch.name ?? existing.name,
+        description: patch.description ?? existing.description,
+        category_id: patch.category_id ?? existing.category_id,
+        part_number: patch.part_number === undefined ? existing.part_number : patch.part_number,
+        condition: patch.condition ?? existing.condition.toUpperCase(),
+        condition_notes: conditionNotes,
+        price: patch.price ?? String(existing.price),
+        stock: patch.stock ?? existing.stock,
+        compatibilities: currentCompatibilities,
+      });
+
+      if (input.condition === "USED" && existing.condition !== "used" && !upload) {
+        throw new AppError(400, "Upload a photograph when changing a product to USED");
+      }
+      if (input.condition === "USED" && !upload && !existing.image_url) {
+        throw new AppError(400, "Used parts require a photograph");
+      }
+
+      const seller = await validateProductReferences(transaction, sellerId, input);
+      const { compatibilities, condition, ...values } = input;
+      replacedImageUrl = upload ? existing.image_url : null;
+      await transaction("products")
+        .where({ id: productId, seller_id: seller.id })
+        .update({
+          ...values,
+          condition: condition.toLowerCase(),
+          ...(upload ? { image_url: upload.imageUrl } : {}),
+        });
+
+      if (patch.compatibilities !== undefined) {
+        await transaction("product_compatibilities").where({ product_id: productId }).del();
+        if (compatibilities.length > 0) {
+          await transaction("product_compatibilities").insert(
+            compatibilities.map(vehicle => ({ ...vehicle, product_id: productId })),
+          );
+        }
+      }
+
+      if (upload) {
+        await writeFile(upload.filePath, upload.image, { flag: "wx" });
+      }
+      return getProduct(seller.id, productId, transaction);
+    });
+
+    if (replacedImageUrl) {
+      await removeReplacedImage(replacedImageUrl);
+    }
+    return product;
+  } catch (error) {
+    if (upload) {
+      try {
+        await rm(upload.filePath, { force: true });
+      } catch (cleanupError) {
+        console.error("Unable to clean up failed product image upload", cleanupError);
+      }
+    }
     throw error;
   }
 }
