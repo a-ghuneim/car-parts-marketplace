@@ -30,3 +30,34 @@ test("product edits reject fields that clients must not control", () => {
     error => error.statusCode === 400,
   );
 });
+
+test("create and edit accept positive decimal prices and zero stock", () => {
+  assert.equal(parseProductData(JSON.stringify({ ...usedListing, stock: 0 })).price, "65.00");
+  assert.deepEqual(parseProductPatchData('{"price":"65.00","stock":0}'), { price: "65.00", stock: 0 });
+});
+
+test("create and edit reject invalid prices and stock", () => {
+  const invalidPrices = ["0", "-1.00", "1.001", 65];
+  for (const price of invalidPrices) {
+    assert.throws(
+      () => parseProductData(JSON.stringify({ ...usedListing, price })),
+      error => error.statusCode === 400,
+    );
+    assert.throws(
+      () => parseProductPatchData(JSON.stringify({ price })),
+      error => error.statusCode === 400,
+    );
+  }
+
+  const invalidStock = [-1, 1.5, "2", 2_147_483_648];
+  for (const stock of invalidStock) {
+    assert.throws(
+      () => parseProductData(JSON.stringify({ ...usedListing, stock })),
+      error => error.statusCode === 400,
+    );
+    assert.throws(
+      () => parseProductPatchData(JSON.stringify({ stock })),
+      error => error.statusCode === 400,
+    );
+  }
+});

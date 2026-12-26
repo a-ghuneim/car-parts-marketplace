@@ -5,6 +5,7 @@ import ReferenceSelect from '@/components/ui/ReferenceSelect';
 import { useAsync } from '@/hooks/useAsync';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { api } from '@/lib/api';
+import { money } from '@/lib/format';
 import './create-product.css';
 
 const maxPhotoBytes = 5 * 1024 * 1024;
@@ -109,6 +110,7 @@ export default function CreateProduct() {
 function ProductForm({ product }: { product: ProductDetails | null }) {
   const isEditing = product !== null;
   const [isUsed, setIsUsed] = useState(product?.condition === 'USED');
+  const [price, setPrice] = useState(product?.price ?? '');
   const [vehicleRowIds, setVehicleRowIds] = useState<number[]>(
     product?.compatibilities.map((_, index) => index) ?? [],
   );
@@ -221,6 +223,7 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
       } else {
         await api.post('/products', upload);
         form.reset();
+        setPrice('');
         choosePhoto(null);
         setIsUsed(false);
         setVehicleRowIds([]);
@@ -257,9 +260,25 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
               value={isUsed ? 'USED' : 'NEW'}
               onChange={(event) => setIsUsed(event.target.value === 'USED')}
             />
-            <Input label="Price" name="price" type="number" unit="USD" defaultValue={product?.price} step=".01" min=".01" max="99999999.99" required />
-            <Input label="Stock" name="stock" type="number" defaultValue={product?.stock} step="1" min="0" required />
+            <Input
+              label="Price"
+              name="price"
+              type="number"
+              unit="USD"
+              value={price}
+              onChange={(event) => setPrice(event.target.value)}
+              step=".01"
+              min=".01"
+              max="99999999.99"
+              required
+            />
+            <Input label="Stock" name="stock" type="number" defaultValue={product?.stock} step="1" min="0" max="2147483647" required />
           </div>
+          {Number(price) > 0 && Number.isFinite(Number(price)) && (
+            <p className="form-grid__wide product-form__price-estimate" aria-live="polite">
+              Estimated price: <strong>{money(Number(price))}</strong>
+            </p>
+          )}
           {isUsed && (
             <Textarea
               className="form-grid__wide"
