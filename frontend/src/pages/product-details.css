@@ -29,6 +29,8 @@
   font-weight: 700;
 }
 
+.product-details__purchase { justify-items: start; }
+
 .product-details__condition {
   border-inline-start: 4px solid var(--accent);
   padding-inline-start: var(--space-4);

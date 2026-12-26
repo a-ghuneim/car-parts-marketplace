@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSearchParams } from 'react-router-dom';
-import { Button, DataState, Input, Select, Skeleton } from '@/components/ui';
+import { Button, DataState, Input, Select, Skeleton, StockBadge } from '@/components/ui';
 import { useCategories } from '@/context/CategoriesContext';
 import { useAsync } from '@/hooks/useAsync';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -204,7 +204,7 @@ export default function Shop() {
                         <p className="shop-card__category">{product.category.name}</p>
                         <h2><Link to={`/products/${product.id}`}>{product.name}</Link></h2>
                         {product.part_number && <p className="shop-card__part">OEM: {product.part_number}</p>}
-                        <p>{formatEnumLabel(product.condition)} · {product.stock > 0 ? 'In stock' : 'Out of stock'}</p>
+                        <p>{formatEnumLabel(product.condition)} · <StockBadge stock={product.stock} /></p>
                         <div className="shop-card__footer">
                           <strong>{money(Number(product.price))}</strong>
                           <span>{product.seller.store_name}</span>
