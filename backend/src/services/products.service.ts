@@ -343,6 +343,7 @@ export async function updateProduct(
     throw new AppError(400, "Provide product changes or a replacement image");
   }
 
+  const { status, ...productPatch } = patch;
   const upload = buffer ? createImageUpload(await prepareImage(buffer)) : null;
   if (upload) {
     await mkdir(uploadDirectory, { recursive: true });
@@ -359,23 +360,23 @@ export async function updateProduct(
         throw new AppError(404, "Product not found");
       }
 
-      const currentCompatibilities = patch.compatibilities === undefined
+      const currentCompatibilities = productPatch.compatibilities === undefined
         ? await transaction("product_compatibilities")
           .where({ product_id: productId })
           .select("car_model_id", "year_from", "year_to")
-        : patch.compatibilities;
-      const conditionNotes = patch.condition === "NEW" && patch.condition_notes === undefined
+        : productPatch.compatibilities;
+      const conditionNotes = productPatch.condition === "NEW" && productPatch.condition_notes === undefined
         ? null
-        : patch.condition_notes ?? existing.condition_notes;
+        : productPatch.condition_notes ?? existing.condition_notes;
       const input = validateProductInput({
-        name: patch.name ?? existing.name,
-        description: patch.description ?? existing.description,
-        category_id: patch.category_id ?? existing.category_id,
-        part_number: patch.part_number === undefined ? existing.part_number : patch.part_number,
-        condition: patch.condition ?? existing.condition.toUpperCase(),
+        name: productPatch.name ?? existing.name,
+        description: productPatch.description ?? existing.description,
+        category_id: productPatch.category_id ?? existing.category_id,
+        part_number: productPatch.part_number === undefined ? existing.part_number : productPatch.part_number,
+        condition: productPatch.condition ?? existing.condition.toUpperCase(),
         condition_notes: conditionNotes,
-        price: patch.price ?? String(existing.price),
-        stock: patch.stock ?? existing.stock,
+        price: productPatch.price ?? String(existing.price),
+        stock: productPatch.stock ?? existing.stock,
         compatibilities: currentCompatibilities,
       });
 
@@ -394,10 +395,11 @@ export async function updateProduct(
         .update({
           ...values,
           condition: condition.toLowerCase(),
+          ...(status ? { status: status.toLowerCase() } : {}),
           ...(upload ? { image_url: upload.imageUrl } : {}),
         });
 
-      if (patch.compatibilities !== undefined) {
+      if (productPatch.compatibilities !== undefined) {
         await transaction("product_compatibilities").where({ product_id: productId }).del();
         if (compatibilities.length > 0) {
           await transaction("product_compatibilities").insert(

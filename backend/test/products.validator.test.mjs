@@ -31,6 +31,15 @@ test("product edits reject fields that clients must not control", () => {
   );
 });
 
+test("product edits accept archive and restore status but reject removal", () => {
+  assert.deepEqual(parseProductPatchData('{"status":"ARCHIVED"}'), { status: "ARCHIVED" });
+  assert.deepEqual(parseProductPatchData('{"status":"ACTIVE"}'), { status: "ACTIVE" });
+  assert.throws(
+    () => parseProductPatchData('{"status":"REMOVED"}'),
+    error => error.statusCode === 400,
+  );
+});
+
 test("create and edit accept positive decimal prices and zero stock", () => {
   assert.equal(parseProductData(JSON.stringify({ ...usedListing, stock: 0 })).price, "65.00");
   assert.deepEqual(parseProductPatchData('{"price":"65.00","stock":0}'), { price: "65.00", stock: 0 });
