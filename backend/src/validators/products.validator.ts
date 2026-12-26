@@ -45,7 +45,7 @@ function requiredText(maxLength: number) {
   return z.string().trim().min(1).max(maxLength).refine(text => !text.includes("\0"));
 }
 
-const productSchema = z.strictObject({
+const productFields = z.strictObject({
   name: requiredText(200),
   description: requiredText(16_000),
   category_id: databaseIdSchema,
@@ -55,8 +55,16 @@ const productSchema = z.strictObject({
   price: z.string().regex(/^\d{1,8}(\.\d{1,2})?$/).refine(price => Number(price) > 0),
   stock: z.number().int().min(0).max(2_147_483_647),
   compatibilities: z.array(compatibility).default([]),
-})
-  .refine(product => product.condition !== "USED" || Boolean(product.condition_notes), "Used parts require condition notes")
+});
+export const productPatchSchema = productFields
+ .extend({ compatibilities: z.array(compatibility).optional() })
+ .partial();
+
+const productSchema = productFields
+  .refine(product => product.condition !== "USED" || Boolean(product.condition_notes), {
+    message: "Used parts require condition notes",
+    path: ["condition_notes"],
+  })
   .refine(product => {
     const vehicleRanges = product.compatibilities.map(vehicle =>
       `${vehicle.car_model_id}/${vehicle.year_from}/${vehicle.year_to}`,
@@ -65,22 +73,44 @@ const productSchema = z.strictObject({
     return uniqueRanges.size === vehicleRanges.length;
   }, "Duplicate compatibility");
 
-export function parseProductData(data: string) {
+function parseProductJson(data: string) {
   let raw: unknown;
   try {
     raw = JSON.parse(data);
   } catch {
     throw new AppError(400, "Expected product data as JSON");
   }
+  return raw;
+}
 
-  const result = productSchema.safeParse(raw);
+function parseProductValue<T>(schema: z.ZodType<T>, raw: unknown): T {
+  const result = schema.safeParse(raw);
   if (!result.success) {
     const { fieldErrors } = z.flattenError(result.error);
-    throw new AppError(400, "Invalid product data", fieldErrors);
+    const details: Record<string, string[]> = {};
+    for (const [field, messages] of Object.entries(fieldErrors)) {
+      if (Array.isArray(messages)) {
+        details[field] = messages.filter((message): message is string => typeof message === "string");
+      }
+    }
+    throw new AppError(400, "Invalid product data", details);
   }
   return result.data;
+}
+
+export function parseProductData(data: string) {
+  return parseProductValue(productSchema, parseProductJson(data));
+}
+
+export function parseProductPatchData(data: string) {
+  return parseProductValue(productPatchSchema, parseProductJson(data));
+}
+
+export function validateProductInput(input: unknown) {
+  return parseProductValue(productSchema, input);
 }
 
 export type ProductFilters = z.infer<typeof productFilters>;
 export type PublicProductFilters = z.infer<typeof publicProductFilters>;
 export type ProductInput = z.infer<typeof productSchema>;
+export type ProductPatchInput = z.infer<typeof productPatchSchema>;

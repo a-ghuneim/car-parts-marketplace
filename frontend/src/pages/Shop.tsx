@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useSearchParams } from 'react-router-dom';
 import { Button, DataState, Input, Select, Skeleton } from '@/components/ui';
 import { useCategories } from '@/context/CategoriesContext';
@@ -29,6 +30,7 @@ export default function Shop() {
   usePageTitle('Shop parts');
   const [searchParams, setSearchParams] = useSearchParams();
   const categories = useCategories();
+  const apiOrigin = new URL(import.meta.env.VITE_API_URL ?? '/api', window.location.origin).origin;
   const page = Math.max(Number(searchParams.get('page') ?? '1') || 1, 1);
   const urlSearch = searchParams.get('search') ?? searchParams.get('q') ?? '';
   const [searchTerm, setSearchTerm] = useState(urlSearch);
@@ -197,10 +199,10 @@ export default function Shop() {
                 <div className="shop-grid">
                   {response.data.map((product) => (
                     <article className="panel shop-card" key={product.id}>
-                      <img src={new URL(product.image_url, window.location.origin).href} alt="" />
+                      <img src={new URL(product.image_url, apiOrigin).href} alt="" />
                       <div className="shop-card__body">
                         <p className="shop-card__category">{product.category.name}</p>
-                        <h2>{product.name}</h2>
+                        <h2><Link to={`/products/${product.id}`}>{product.name}</Link></h2>
                         {product.part_number && <p className="shop-card__part">OEM: {product.part_number}</p>}
                         <p>{formatEnumLabel(product.condition)} · {product.stock > 0 ? 'In stock' : 'Out of stock'}</p>
                         <div className="shop-card__footer">

@@ -1,14 +1,43 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Button, Input, Select, Textarea } from '@/components/ui';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useParams } from 'react-router-dom';
+import { Button, DataState, Input, Select, Skeleton, Textarea } from '@/components/ui';
 import ReferenceSelect from '@/components/ui/ReferenceSelect';
+import { useAsync } from '@/hooks/useAsync';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { api } from '@/lib/api';
 import './create-product.css';
 
 const maxPhotoBytes = 5 * 1024 * 1024;
+const allowedPhotoTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
-function VehicleCompatibility({ onRemove }: { onRemove: () => void }) {
-  const [makeId, setMakeId] = useState('');
+interface ProductDetails {
+  id: number;
+  name: string;
+  description: string;
+  part_number: string | null;
+  condition: string;
+  condition_notes: string | null;
+  category: { id: number; name: string };
+  price: string;
+  stock: number;
+  image_url: string;
+  compatibilities: {
+    car_model_id: number;
+    car_make_id: number;
+    year_from: number;
+    year_to: number;
+  }[];
+}
+
+function VehicleCompatibility({
+  onRemove,
+  initialValue,
+}: {
+  onRemove: () => void;
+  initialValue?: ProductDetails['compatibilities'][number];
+}) {
+  const [makeId, setMakeId] = useState(initialValue ? String(initialValue.car_make_id) : '');
+  const [modelId, setModelId] = useState(initialValue ? String(initialValue.car_model_id) : '');
   const modelsPath = makeId ? `/car-makes/${makeId}/models` : '';
   const latestYear = new Date().getFullYear() + 1;
 
@@ -16,10 +45,28 @@ function VehicleCompatibility({ onRemove }: { onRemove: () => void }) {
     <fieldset className="compatibility-fieldset">
       <legend>Vehicle compatibility</legend>
       <div className="form-grid">
-        <ReferenceSelect label="Make" path="/car-makes" value={makeId} onChange={setMakeId} required />
-        <ReferenceSelect key={makeId} label="Model" name="model" path={modelsPath} required />
-        <Input label="Year from" type="number" name="from" min={1900} max={latestYear} required />
-        <Input label="Year to" type="number" name="to" min={1900} max={latestYear} required />
+        <ReferenceSelect
+          label="Make"
+          path="/car-makes"
+          name="make"
+          value={makeId}
+          onChange={(value) => {
+            setMakeId(value);
+            setModelId('');
+          }}
+          required
+        />
+        <ReferenceSelect
+          key={makeId}
+          label="Model"
+          name="model"
+          path={modelsPath}
+          value={modelId}
+          onChange={setModelId}
+          required
+        />
+        <Input label="Year from" type="number" name="from" min={1900} max={latestYear} defaultValue={initialValue?.year_from} required />
+        <Input label="Year to" type="number" name="to" min={1900} max={latestYear} defaultValue={initialValue?.year_to} required />
         <div className="form-grid__wide row">
           <Button size="sm" variant="ghost" onClick={onRemove}>Remove vehicle</Button>
         </div>
@@ -29,14 +76,51 @@ function VehicleCompatibility({ onRemove }: { onRemove: () => void }) {
 }
 
 export default function CreateProduct() {
-  usePageTitle('Create product');
-  const [isUsed, setIsUsed] = useState(false);
-  const [vehicleRowIds, setVehicleRowIds] = useState<number[]>([]);
-  const nextVehicleRowId = useRef(0);
+  const { id: productId } = useParams();
+  const loadProduct = useCallback(async (signal: AbortSignal) => {
+    if (!productId) {
+      return null;
+    }
+    const response = await api.get<{ data: ProductDetails }>(`/seller/products/${productId}`, { signal });
+    return response.data;
+  }, [productId]);
+  const productRequest = useAsync(loadProduct);
+  usePageTitle(productId ? 'Edit product' : 'Create product');
+
+  if (!productId) {
+    return <ProductForm key="new" product={null} />;
+  }
+
+  return (
+    <section className="container page">
+      <DataState
+        state={productRequest}
+        onRetry={productRequest.reload}
+        skeleton={<Skeleton height={360} />}
+      >
+        {(product) => product
+          ? <ProductForm key={product.id} product={product} />
+          : <p role="alert">Product not found.</p>}
+      </DataState>
+    </section>
+  );
+}
+
+function ProductForm({ product }: { product: ProductDetails | null }) {
+  const isEditing = product !== null;
+  const [isUsed, setIsUsed] = useState(product?.condition === 'USED');
+  const [vehicleRowIds, setVehicleRowIds] = useState<number[]>(
+    product?.compatibilities.map((_, index) => index) ?? [],
+  );
+  const nextVehicleRowId = useRef(product?.compatibilities.length ?? 0);
   const [photo, setPhoto] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState('');
   const [message, setMessage] = useState('');
+  const [messageRole, setMessageRole] = useState<'status' | 'alert'>('alert');
   const [isSaving, setIsSaving] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const apiOrigin = new URL(import.meta.env.VITE_API_URL ?? '/api', window.location.origin).origin;
+  const currentImageUrl = product ? new URL(product.image_url, apiOrigin).href : '';
 
   useEffect(() => {
     // Release the browser's temporary URL when the preview changes or the page closes.
@@ -48,8 +132,25 @@ export default function CreateProduct() {
   }, [previewUrl]);
 
   function choosePhoto(file: File | null) {
+    if (file && !allowedPhotoTypes.has(file.type)) {
+      setPhoto(null);
+      setPreviewUrl('');
+      setMessage('Choose a JPEG, PNG or WebP photograph.');
+      setMessageRole('alert');
+      if (photoInput.current) photoInput.current.value = '';
+      return;
+    }
+    if (file && file.size > maxPhotoBytes) {
+      setPhoto(null);
+      setPreviewUrl('');
+      setMessage('Choose a photograph no larger than 5 MB.');
+      setMessageRole('alert');
+      if (photoInput.current) photoInput.current.value = '';
+      return;
+    }
     setPhoto(file);
     setPreviewUrl(file ? URL.createObjectURL(file) : '');
+    setMessage('');
   }
 
   function addVehicleRow() {
@@ -66,8 +167,14 @@ export default function CreateProduct() {
     event.preventDefault();
     const form = event.currentTarget;
 
-    if (!photo || photo.size > maxPhotoBytes) {
-      setMessage('Choose a photograph under 5 MB.');
+    if (!isEditing && !photo) {
+      setMessage('Choose a JPEG, PNG or WebP photograph no larger than 5 MB.');
+      setMessageRole('alert');
+      return;
+    }
+    if (isUsed && (!product || product.condition !== 'USED') && !photo) {
+      setMessage('Upload a photograph when listing a part as used.');
+      setMessageRole('alert');
       return;
     }
 
@@ -84,36 +191,45 @@ export default function CreateProduct() {
     }));
     if (compatibilities.some((vehicle) => vehicle.year_to < vehicle.year_from)) {
       setMessage('End year must follow start year.');
+      setMessageRole('alert');
       return;
     }
 
-    const product = {
+    const productData = {
       name: formData.get('name'),
       description: formData.get('description'),
       part_number: formData.get('part_number') || null,
       category_id: Number(formData.get('category')),
       condition: isUsed ? 'USED' : 'NEW',
-      condition_notes: formData.get('notes') || null,
+      condition_notes: isUsed ? String(formData.get('notes') ?? '').trim() || null : null,
       stock: Number(formData.get('stock')),
       price: formData.get('price'),
       compatibilities,
     };
 
-    // The API expects the listing details as JSON and the photo as a file.
+    // The API expects the listing details as JSON and an optional replacement photo.
     const upload = new FormData();
-    upload.set('data', JSON.stringify(product));
-    upload.set('image', photo);
+    upload.set('data', JSON.stringify(productData));
+    if (photo) upload.set('image', photo);
 
     setIsSaving(true);
     try {
-      await api.post('/products', upload);
-      form.reset();
-      choosePhoto(null);
-      setIsUsed(false);
-      setVehicleRowIds([]);
-      setMessage('Product created.');
+      if (product) {
+        await api.patch(`/products/${product.id}`, upload);
+        setMessage('Product updated.');
+        setMessageRole('status');
+      } else {
+        await api.post('/products', upload);
+        form.reset();
+        choosePhoto(null);
+        setIsUsed(false);
+        setVehicleRowIds([]);
+        setMessage('Product created.');
+        setMessageRole('status');
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Product creation failed.');
+      setMessageRole('alert');
     } finally {
       setIsSaving(false);
     }
@@ -121,13 +237,19 @@ export default function CreateProduct() {
 
   return (
     <form className="stack stack--lg product-form" onSubmit={handleSubmit}>
-      <h1>Create product</h1>
+      <h1>{isEditing ? 'Edit product' : 'Create product'}</h1>
       <div className="panel stack stack--lg">
         <div className="form-grid">
-          <Input className="form-grid__wide" label="Name" name="name" required maxLength={200} />
-          <Textarea className="form-grid__wide" label="Description" name="description" required />
-          <ReferenceSelect label="Category" path="/categories" name="category" required />
-          <Input label="Part number" name="part_number" maxLength={100} />
+          <Input className="form-grid__wide" label="Name" name="name" defaultValue={product?.name} required maxLength={200} />
+          <Textarea className="form-grid__wide" label="Description" name="description" defaultValue={product?.description} required />
+          <ReferenceSelect
+            label="Category"
+            path="/categories"
+            name="category"
+            value={product ? String(product.category.id) : undefined}
+            required
+          />
+          <Input label="Part number" name="part_number" defaultValue={product?.part_number ?? ''} maxLength={100} />
           <div className="form-grid__wide form-grid product-form__inventory">
             <Select
               label="Condition"
@@ -135,31 +257,61 @@ export default function CreateProduct() {
               value={isUsed ? 'USED' : 'NEW'}
               onChange={(event) => setIsUsed(event.target.value === 'USED')}
             />
-            <Input label="Price" name="price" type="number" unit="USD" step=".01" min=".01" max="99999999.99" required />
-            <Input label="Stock" name="stock" type="number" step="1" min="0" required />
+            <Input label="Price" name="price" type="number" unit="USD" defaultValue={product?.price} step=".01" min=".01" max="99999999.99" required />
+            <Input label="Stock" name="stock" type="number" defaultValue={product?.stock} step="1" min="0" required />
           </div>
-          {isUsed && <Textarea className="form-grid__wide" label="Condition notes" name="notes" required />}
+          {isUsed && (
+            <Textarea
+              className="form-grid__wide"
+              label="Condition notes and known defects"
+              name="notes"
+              defaultValue={product?.condition_notes ?? ''}
+              required
+            />
+          )}
           <Input
             className="form-grid__wide"
-            label={isUsed ? 'Photograph of this used part' : 'Product photograph'}
+            ref={photoInput}
+            label={isEditing ? 'Replace product photograph (optional)' : isUsed ? 'Photograph of this used part' : 'Product photograph'}
             type="file"
             accept="image/jpeg,image/png,image/webp"
-            required
+            required={!isEditing}
             onChange={(event) => choosePhoto(event.target.files?.[0] ?? null)}
           />
-          {previewUrl && <img className="product-form__preview" src={previewUrl} width={160} alt="Product preview" />}
+          {(previewUrl || product?.image_url) && (
+            <div className="product-form__photo">
+              <img
+                className="product-form__preview"
+                src={previewUrl || currentImageUrl}
+                width={160}
+                alt={previewUrl ? 'Selected product photo preview' : 'Current product photo'}
+              />
+              {photo && (
+                <Button type="button" size="sm" variant="ghost" onClick={() => {
+                  choosePhoto(null);
+                  if (photoInput.current) photoInput.current.value = '';
+                }}>
+                  {isEditing ? 'Keep current photograph' : 'Remove selected photograph'}
+                </Button>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="product-form__vehicles stack">
           {vehicleRowIds.map((rowId) => (
-            <VehicleCompatibility key={rowId} onRemove={() => removeVehicleRow(rowId)} />
+            <VehicleCompatibility
+              key={rowId}
+              initialValue={product?.compatibilities[rowId]}
+              onRemove={() => removeVehicleRow(rowId)}
+            />
           ))}
           <div className="row"><Button variant="secondary" onClick={addVehicleRow}>Add compatible vehicle</Button></div>
         </div>
 
         <div className="product-form__footer row">
-          <Button type="submit" loading={isSaving}>Create product</Button>
-          <p className="form-message" role="status">{message}</p>
+          <Button type="submit" loading={isSaving}>{isEditing ? 'Save changes' : 'Create product'}</Button>
+          {message && <p className="form-message" role={messageRole}>{message}</p>}
         </div>
       </div>
     </form>

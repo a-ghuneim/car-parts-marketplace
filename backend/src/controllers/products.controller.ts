@@ -6,6 +6,7 @@ import {
   getPublicProduct,
   listPublicProducts,
   listSellerProducts,
+  updateProduct,
 } from "../services/products.service.js";
 
 export async function publicProducts(_req: Request, res: Response): Promise<void> {
@@ -21,6 +22,16 @@ export async function createListing(req: Request, res: Response): Promise<void> 
 
   const data = await createProduct(res.locals.sellerId, res.locals.body, req.file.buffer);
   res.status(201).json({ success: true, data });
+}
+
+export async function updateListing(req: Request, res: Response): Promise<void> {
+  const data = await updateProduct(
+    res.locals.sellerId,
+    res.locals.params.id,
+    res.locals.body,
+    req.file?.buffer,
+  );
+  res.json({ success: true, data });
 }
 
 export async function sellerProducts(_req: Request, res: Response): Promise<void> {

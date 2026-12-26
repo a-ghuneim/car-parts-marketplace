@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { StatusBadge } from '@/components/ui';
+import { Link } from 'react-router-dom';
+import { Button, StatusBadge } from '@/components/ui';
 import ReferenceSelect from '@/components/ui/ReferenceSelect';
 import { formatEnumLabel, money } from '@/lib/format';
 import ManagementList from './ManagementList';
@@ -43,6 +44,13 @@ export default function SellerProducts() {
         { name: 'condition', label: 'Condition', options: ['NEW', 'USED'] },
         { name: 'status', label: 'Status', options: ['ACTIVE', 'ARCHIVED', 'REMOVED'] },
       ]}
+      actions={(product) => product.status === 'REMOVED' ? (
+        <span>Read only</span>
+      ) : (
+        <Button as={Link} to={`/dashboard/listings/${product.id}`} size="sm" variant="ghost">
+          Edit
+        </Button>
+      )}
       columns={[
         {
           label: 'Photo',

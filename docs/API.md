@@ -446,15 +446,15 @@ Example value of the data field:
 }
 ```
 
-Required: name (max 200), nonblank description, active category_id, condition (NEW/USED), positive DECIMAL(10,2) price, stock (nonnegative integer), image. part_number is optional (max 100). USED requires nonblank condition_notes and a real photo of that specific part showing its condition; NEW notes may be null. compatibilities optional (default empty array); validate active car_model_id, active make, no duplicate model/year ranges, and 1900 <= year_from <= year_to <= 32767. For reasonable UI defaults, restrict year selections to actual vehicle production years.
+Required: name (max 200), nonblank description, active category_id, condition (NEW/USED), positive DECIMAL(10,2) price, stock (nonnegative integer), image. part_number is optional (max 100). USED requires nonblank condition_notes and a seller-provided photo of that part showing its condition; NEW notes may be null. compatibilities optional (default empty array); validate active car_model_id, active make, no duplicate model/year ranges, and 1900 <= year_from <= year_to <= 32767. For reasonable UI defaults, restrict year selections to actual vehicle production years.
 
-Recommended upload constraints: JPG/JPEG, PNG, WebP; maximum 5 MB per file. Validate actual file content, generate safe filenames, and serve from the configured uploads/static directory. Seller uploads a real photo; the backend can validate the file, not guarantee photo authenticity. Do not accept arbitrary client image_url or seller_id.
+Accept JPG/JPEG, PNG, and WebP up to 5 MB. Validate both the declared media type and actual image content, generate safe filenames, and serve from the configured uploads/static directory. The seller must provide a photo of the actual part; file checks cannot guarantee photo authenticity. Do not accept arbitrary client image_url or seller_id.
 
 201 response data: created ProductDetail. Server sets ACTIVE initial status and seller_id from the authenticated seller profile. Creating a listing and its compatibility rows should be atomic; clean up orphan uploads on failure.
 
 ### PATCH /products/:id
 
-JSON body for edits without a new image:
+Use multipart/form-data with `data` (a non-empty JSON object containing the fields to change) and optional `image` (one replacement photo). Without an image, preserve the current image. Apply the create validation rules to the merged product; USED products require nonblank condition_notes and an image. When changing a NEW listing to USED, include a replacement image of the part.
 
 ```json
 {
@@ -464,7 +464,7 @@ JSON body for edits without a new image:
 }
 ```
 
-Accept a non-empty subset of the create data fields. The same validation applies to the effective merged product; a change to USED requires notes and the seller must provide a real product photograph. For image replacement use multipart/form-data with `data` (JSON object, possibly empty) and `image` (new file). Preserve the previous image when none is supplied.
+The `data` object may be empty when replacing only the image. Use the same JPG/JPEG, PNG, WebP and 5 MB image checks as POST. Sellers can edit only their own listings; removed listings are read-only.
 
 When `compatibilities` is included, it replaces the full compatibility list atomically. An empty array removes all compatibilities. When absent, retain the existing list. Thus no dedicated compatibility subresource routes are needed.
 

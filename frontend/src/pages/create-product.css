@@ -1,7 +1,8 @@
 .product-form { max-width: 56rem; }
 .product-form .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .product-form .product-form__inventory { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.product-form__preview { border-radius: var(--radius-control); }
+.product-form__photo { display:flex; align-items:flex-start; flex-wrap:wrap; gap:var(--space-3); }
+.product-form__preview { border-radius: var(--radius-control); object-fit:cover; }
 .product-form__vehicles, .product-form__footer { border-top: 1px solid var(--line); padding-top: var(--section-gap); }
 
 .compatibility-fieldset {
