@@ -6,6 +6,7 @@ import { useCategories } from '@/context/CategoriesContext';
 import { useAsync } from '@/hooks/useAsync';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { api } from '@/lib/api';
+import { getVehicles, vehicleYears } from '@/services/catalog';
 import { formatEnumLabel, money } from '@/lib/format';
 import './shop.css';
 
@@ -30,6 +31,7 @@ export default function Shop() {
   usePageTitle('Shop parts');
   const [searchParams, setSearchParams] = useSearchParams();
   const categories = useCategories();
+  const vehicles = useAsync(getVehicles);
   const apiOrigin = new URL(import.meta.env.VITE_API_URL ?? '/api', window.location.origin).origin;
   const page = Math.max(Number(searchParams.get('page') ?? '1') || 1, 1);
   const urlSearch = searchParams.get('search') ?? searchParams.get('q') ?? '';
@@ -70,6 +72,9 @@ export default function Shop() {
       'max_price',
       'in_stock',
       'sort',
+      'make_id',
+      'model_id',
+      'year',
     ]) {
       const value = searchParams.get(key);
       if (value) params[key] = value;
@@ -95,6 +100,13 @@ export default function Shop() {
     } else {
       nextParams.delete(name);
     }
+    if (name === 'make_id') {
+      nextParams.delete('model_id');
+      nextParams.delete('year');
+    }
+    if (name === 'model_id') {
+      nextParams.delete('year');
+    }
     nextParams.delete('page');
     setSearchParams(nextParams);
   }
@@ -112,6 +124,10 @@ export default function Shop() {
   const categoryOptions = categories.status === 'success'
     ? categories.data.map(category => ({ value: String(category.id), label: category.name }))
     : [];
+  const makes = vehicles.status === 'success' ? vehicles.data : [];
+  const selectedMakeId = searchParams.get('make_id') ?? '';
+  const selectedModelId = searchParams.get('model_id') ?? '';
+  const models = makes.find(make => String(make.id) === selectedMakeId)?.models ?? [];
 
   return (
     <section className="container page stack stack--lg">
@@ -142,6 +158,34 @@ export default function Shop() {
             value={searchParams.get('condition') ?? ''}
             onChange={(event) => updateFilter('condition', event.target.value)}
           />
+          {vehicles.status === 'error' && (
+            <DataState state={vehicles} onRetry={vehicles.reload}>{() => null}</DataState>
+          )}
+          <Select
+            label="Make"
+            placeholder={vehicles.status === 'loading' ? 'Loading makes' : makes.length ? 'Any make' : 'No makes available'}
+            options={makes.map(make => ({ value: String(make.id), label: make.name }))}
+            value={selectedMakeId}
+            disabled={vehicles.status !== 'success' || makes.length === 0}
+            onChange={(event) => updateFilter('make_id', event.target.value)}
+          />
+          <Select
+            label="Model"
+            placeholder="Any model"
+            options={models.map(model => ({ value: String(model.id), label: model.name }))}
+            value={selectedModelId}
+            disabled={!selectedMakeId || models.length === 0}
+            onChange={(event) => updateFilter('model_id', event.target.value)}
+          />
+          <Select
+            label="Year"
+            placeholder={selectedModelId ? 'Any year' : 'Select a model first'}
+            options={vehicleYears}
+            value={searchParams.get('year') ?? ''}
+            disabled={!selectedModelId}
+            onChange={(event) => updateFilter('year', event.target.value)}
+          />
+          <p className="shop-filters__note">Vehicle compatibility is seller-declared. Verify fitment with the seller before purchase.</p>
           <div className="shop-filters__prices">
             <Input
               label="Min price"
