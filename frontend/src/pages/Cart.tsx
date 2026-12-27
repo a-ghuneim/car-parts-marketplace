@@ -1,130 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Skeleton } from '@/components/ui';
 import { useSession } from '@/context/Session';
 import { useCart, type CartLine } from '@/context/useCart';
+import { useCartReview } from '@/hooks/useCartReview';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { api, ApiError } from '@/lib/api';
+import { centsToMoney, groupSubtotal, type ReviewedLine } from '@/lib/cartReview';
 import { formatEnumLabel, money } from '@/lib/format';
 import './cart.css';
-
-interface CartProduct {
-  id: number;
-  name: string;
-  part_number: string | null;
-  condition: string;
-  price: string;
-  stock: number;
-  image_url: string;
-  seller: { id: number; store_name: string; location: string };
-}
-
-type ProductCheck =
-  | { status: 'available'; product: CartProduct }
-  | { status: 'unavailable' }
-  | { status: 'failed' };
-
-/** One cart line with the product's current details and anything the shopper must fix. */
-interface ReviewedLine {
-  line: CartLine;
-  product: CartProduct;
-  /** Why the line cannot be bought as it is; such lines are left out of the estimate */
-  problem: string;
-  /** The price the shopper saw before, when it has changed since */
-  previousPrice: string | null;
-  lineCents: number;
-}
-
-interface SellerGroup {
-  seller: CartProduct['seller'];
-  lines: ReviewedLine[];
-  subtotalCents: number;
-}
-
-const toCents = (price: string) => Math.round(Number(price) * 100);
-const centsToMoney = (cents: number) => money(cents / 100);
-
-function groupSubtotal(group: SellerGroup) {
-  const hasIncludedLine = group.lines.some((reviewedLine) => !reviewedLine.problem);
-  return hasIncludedLine ? centsToMoney(group.subtotalCents) : 'Not included';
-}
-
-async function checkProduct(productId: number, signal: AbortSignal): Promise<ProductCheck> {
-  try {
-    const { data } = await api.get<{ data: CartProduct }>(`/products/${productId}`, { signal });
-    return { status: 'available', product: data };
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 404) {
-      return { status: 'unavailable' };
-    }
-    if (signal.aborted) {
-      throw error;
-    }
-    return { status: 'failed' };
-  }
-}
-
-/**
- * Looks up the current details of each cart product. A product is fetched once, so changing a
- * quantity or removing another line does not send the requests again; `refresh` checks all of them.
- */
-function useProductChecks(productIds: number[]) {
-  const [checks, setChecks] = useState<Record<number, ProductCheck>>({});
-  const [refreshCount, setRefreshCount] = useState(0);
-  const requestedIds = useRef(new Set<number>());
-  const productIdsKey = productIds.join(',');
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const ids = productIdsKey ? productIdsKey.split(',').map(Number) : [];
-    const idsToCheck = ids.filter((id) => !requestedIds.current.has(id));
-    const unfinishedIds = new Set(idsToCheck);
-
-    for (const id of idsToCheck) {
-      requestedIds.current.add(id);
-      checkProduct(id, controller.signal)
-        .then((check) => {
-          unfinishedIds.delete(id);
-          setChecks((currentChecks) => ({ ...currentChecks, [id]: check }));
-        })
-        .catch(() => {
-          // The request was cancelled; the cleanup below lets the next run send it again.
-        });
-    }
-
-    return () => {
-      controller.abort();
-      for (const id of unfinishedIds) {
-        requestedIds.current.delete(id);
-      }
-    };
-  }, [productIdsKey, refreshCount]);
-
-  const refresh = useCallback(() => {
-    requestedIds.current.clear();
-    setRefreshCount((count) => count + 1);
-  }, []);
-
-  return { checks, refresh };
-}
-
-function reviewLine(line: CartLine, product: CartProduct): ReviewedLine {
-  let problem = '';
-  if (product.stock === 0) {
-    problem = 'Out of stock. Remove it from your cart.';
-  } else if (line.quantity > product.stock) {
-    problem = `Only ${product.stock} left in stock. Lower the quantity to include it in your order.`;
-  }
-
-  const priceChanged = line.seen_price !== undefined && toCents(line.seen_price) !== toCents(product.price);
-  return {
-    line,
-    product,
-    problem,
-    previousPrice: priceChanged ? line.seen_price ?? null : null,
-    lineCents: toCents(product.price) * line.quantity,
-  };
-}
 
 export default function Cart() {
   usePageTitle('Shopping cart');
@@ -178,54 +61,9 @@ function CartPage({ children }: { children: ReactNode }) {
 function CartContents({ lines }: { lines: CartLine[] }) {
   const cart = useCart();
   const [message, setMessage] = useState('');
-  const { checks, refresh } = useProductChecks(lines.map((line) => line.product_id));
-
-  // Lines saved before prices were remembered get today's price, so later changes are flagged.
-  useEffect(() => {
-    for (const line of cart.lines) {
-      const check = checks[line.product_id];
-      if (!line.seen_price && check?.status === 'available') {
-        try {
-          cart.acceptPrice(line.product_id, check.product.price);
-        } catch {
-          // Without a saved price the line simply shows no price-change notice.
-        }
-      }
-    }
-  }, [cart, checks]);
-
-  const sellerGroups = new Map<number, SellerGroup>();
-  const unavailableLines: CartLine[] = [];
-  const failedLines: CartLine[] = [];
-  let uncheckedCount = 0;
-
-  for (const line of lines) {
-    const check = checks[line.product_id];
-    if (!check) {
-      uncheckedCount += 1;
-    } else if (check.status === 'unavailable') {
-      unavailableLines.push(line);
-    } else if (check.status === 'failed') {
-      failedLines.push(line);
-    } else {
-      const reviewedLine = reviewLine(line, check.product);
-      const sellerId = check.product.seller.id;
-      const group = sellerGroups.get(sellerId) ?? { seller: check.product.seller, lines: [], subtotalCents: 0 };
-      group.lines.push(reviewedLine);
-      if (!reviewedLine.problem) {
-        group.subtotalCents += reviewedLine.lineCents;
-      }
-      sellerGroups.set(sellerId, group);
-    }
-  }
-
-  const groups = [...sellerGroups.values()];
-  const reviewedLines = groups.flatMap((group) => group.lines);
-  const includedLines = reviewedLines.filter((reviewedLine) => !reviewedLine.problem);
-  const totalCents = groups.reduce((sum, group) => sum + group.subtotalCents, 0);
-  const itemCount = includedLines.reduce((sum, reviewedLine) => sum + reviewedLine.line.quantity, 0);
-  const attentionCount = reviewedLines.length - includedLines.length + unavailableLines.length + failedLines.length;
-  const priceChangeCount = reviewedLines.filter((reviewedLine) => reviewedLine.previousPrice).length;
+  const { review, refresh } = useCartReview(lines);
+  const { groups, unavailableLines, failedLines, uncheckedCount, totalCents, itemCount, attentionCount, priceChangeCount } = review;
+  const canCheckOut = uncheckedCount === 0 && attentionCount === 0 && priceChangeCount === 0 && itemCount > 0;
 
   function runCartChange(change: () => void) {
     try {
@@ -331,6 +169,14 @@ function CartContents({ lines }: { lines: CartLine[] }) {
             {priceChangeCount === 1 ? 'A price has' : `${priceChangeCount} prices have`} changed since you added
             {priceChangeCount === 1 ? ' that item' : ' those items'}. The estimate uses the current prices.
           </p>
+        )}
+        {canCheckOut ? (
+          <Button as={Link} to="/checkout">Proceed to checkout</Button>
+        ) : (
+          <Button disabled>Proceed to checkout</Button>
+        )}
+        {!canCheckOut && uncheckedCount === 0 && (
+          <p className="cart-summary__note">Fix the items marked above and accept any new prices to check out.</p>
         )}
         <Button variant="secondary" onClick={refresh}>Check prices and stock again</Button>
         <Button variant="ghost" onClick={handleClear}>Remove all items</Button>
