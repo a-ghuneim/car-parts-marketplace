@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSearchParams } from 'react-router-dom';
+import AddToCartButton from '@/components/products/AddToCartButton';
 import { Button, DataState, Input, Select, Skeleton, StockBadge } from '@/components/ui';
 import { useCategories } from '@/context/CategoriesContext';
 import { useAsync } from '@/hooks/useAsync';
@@ -199,15 +200,35 @@ export default function Shop() {
                 <div className="shop-grid">
                   {response.data.map((product) => (
                     <article className="panel shop-card" key={product.id}>
-                      <img src={new URL(product.image_url, apiOrigin).href} alt="" />
+                      {/* The name below is the link screen readers use, so the photo link is skipped. */}
+                      <Link to={`/products/${product.id}`} className="shop-card__image" tabIndex={-1} aria-hidden="true">
+                        <img src={new URL(product.image_url, apiOrigin).href} alt="" loading="lazy" />
+                      </Link>
                       <div className="shop-card__body">
                         <p className="shop-card__category">{product.category.name}</p>
-                        <h2><Link to={`/products/${product.id}`}>{product.name}</Link></h2>
-                        {product.part_number && <p className="shop-card__part">OEM: {product.part_number}</p>}
-                        <p>{formatEnumLabel(product.condition)} · <StockBadge stock={product.stock} /></p>
+                        <h2 className="shop-card__name" title={product.name}>
+                          <Link to={`/products/${product.id}`}>{product.name}</Link>
+                        </h2>
+                        <p className="shop-card__part" title={product.part_number ?? undefined}>
+                          {product.part_number ? `OEM: ${product.part_number}` : 'No OEM number'}
+                        </p>
+                        <div className="shop-card__status">
+                          <span>{formatEnumLabel(product.condition)}</span>
+                          <StockBadge stock={product.stock} />
+                        </div>
+                        <p className="shop-card__seller" title={`${product.seller.store_name}, ${product.seller.location}`}>
+                          Sold by <strong>{product.seller.store_name}</strong>
+                        </p>
                         <div className="shop-card__footer">
-                          <strong>{money(Number(product.price))}</strong>
-                          <span>{product.seller.store_name}</span>
+                          <p className="shop-card__price">{money(Number(product.price))}</p>
+                          <AddToCartButton
+                            productId={product.id}
+                            productName={product.name}
+                            price={product.price}
+                            stock={product.stock}
+                            size="sm"
+                            fullWidth
+                          />
                         </div>
                       </div>
                     </article>
