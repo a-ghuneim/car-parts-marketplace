@@ -2,6 +2,7 @@ import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
 import { lazy } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import MarketplaceLayout from '@/layouts/MarketplaceLayout';
+import AdminProducts from '@/pages/AdminProducts';
 import AdminSellers from '@/pages/AdminSellers';
 import AdminUsers from '@/pages/AdminUsers';
 import Cart from '@/pages/Cart';
@@ -61,7 +62,7 @@ export default function App() {
           {/* Admin dashboard */}
           <Route path="admin" element={<ProtectedLayout admin />}>
             <Route index element={<Overview role="admin" />} />
-            <Route path="products" element={<Placeholder title="Products" />} />
+            <Route path="products" element={<AdminProducts />} />
             <Route path="categories" element={<ReferenceManager />} />
             <Route
               path="car-models"
