@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import CustomerOnly from '@/components/orders/CustomerOnly';
+import OrderDetails from '@/components/orders/OrderDetails';
 import { Button, Input, Skeleton, Textarea } from '@/components/ui';
 import { useSession } from '@/context/Session';
 import { useCart, type CartLine } from '@/context/useCart';
@@ -8,6 +10,7 @@ import { usePageTitle } from '@/hooks/usePageTitle';
 import { api, ApiError } from '@/lib/api';
 import { centsToMoney, type CartReview } from '@/lib/cartReview';
 import { money } from '@/lib/format';
+import type { CustomerOrderDetail } from '@/lib/orders';
 import './checkout.css';
 
 interface DeliveryDetails {
@@ -21,24 +24,6 @@ interface OrderItemRequest {
   product_id: number;
   quantity: number;
   expected_unit_price: string;
-}
-
-/** CustomerOrderDetail returned by POST /orders with 201 */
-interface PlacedOrder {
-  id: number;
-  recipient_name: string;
-  recipient_phone: string;
-  shipping_address: string;
-  notes: string | null;
-  payment_method: string;
-  total_amount: string;
-  seller_orders: {
-    id: number;
-    seller: { id: number; store_name: string };
-    subtotal: string;
-    status: string;
-    items: { id: number; product_id: number; product_name: string; quantity: number; unit_price: string; line_total: string }[];
-  }[];
 }
 
 interface PriceChange {
@@ -113,60 +98,46 @@ function readConflict(error: unknown): CheckoutConflict | null {
 }
 
 export default function Checkout() {
-  const { state: session } = useSession();
-  const cart = useCart();
-  const [placedOrder, setPlacedOrder] = useState<PlacedOrder | null>(null);
+  const [placedOrder, setPlacedOrder] = useState<CustomerOrderDetail | null>(null);
   usePageTitle(placedOrder ? `Order #${placedOrder.id} placed` : 'Checkout');
-  const user = session.data?.user;
 
   if (placedOrder) {
     return <OrderConfirmation order={placedOrder} />;
   }
-  if (session.status === 'loading') {
-    return <CheckoutPage><Skeleton height={320} /></CheckoutPage>;
-  }
-  if (!user) {
-    return (
-      <CheckoutPage>
-        <div className="panel stack checkout-message">
-          <p>Log in with your customer account to place your order. Your cart stays saved and is added to your account.</p>
-          <div className="row">
-            <Button as={Link} to="/login" state={{ from: '/checkout' }}>Log in to check out</Button>
-            <Button as={Link} to="/register" variant="secondary">Create an account</Button>
-          </div>
-        </div>
-      </CheckoutPage>
-    );
-  }
-  if (user.role !== 'CUSTOMER') {
-    return (
-      <CheckoutPage>
-        <div className="panel checkout-message">
-          <p>Only customer accounts can place orders. Log out and sign in as a customer to buy parts.</p>
-        </div>
-      </CheckoutPage>
-    );
-  }
-  if (cart.lines.length === 0) {
-    return (
-      <CheckoutPage>
-        <div className="panel stack checkout-message">
-          <p>Your cart is empty.</p>
-          <div className="row"><Button as={Link} to="/shop">Browse parts</Button></div>
-        </div>
-      </CheckoutPage>
-    );
-  }
-
   return (
     <CheckoutPage>
-      <CheckoutForm
-        lines={cart.lines}
-        defaultName={user.name}
-        defaultPhone={user.phone ?? ''}
-        onOrderPlaced={setPlacedOrder}
-      />
+      <CustomerOnly
+        guestMessage="Log in with your customer account to place your order. Your cart stays saved and is added to your account."
+        loginLabel="Log in to check out"
+        otherRoleMessage="Only customer accounts can place orders. Log out and sign in as a customer to buy parts."
+      >
+        <CustomerCheckout onOrderPlaced={setPlacedOrder} />
+      </CustomerOnly>
     </CheckoutPage>
+  );
+}
+
+/** The checkout of a signed-in customer: CustomerOnly has already checked the account. */
+function CustomerCheckout({ onOrderPlaced }: { onOrderPlaced: (order: CustomerOrderDetail) => void }) {
+  const { state: session } = useSession();
+  const cart = useCart();
+  const user = session.data?.user;
+
+  if (cart.lines.length === 0) {
+    return (
+      <div className="panel stack customer-only">
+        <p>Your cart is empty.</p>
+        <div className="row"><Button as={Link} to="/shop">Browse parts</Button></div>
+      </div>
+    );
+  }
+  return (
+    <CheckoutForm
+      lines={cart.lines}
+      defaultName={user?.name ?? ''}
+      defaultPhone={user?.phone ?? ''}
+      onOrderPlaced={onOrderPlaced}
+    />
   );
 }
 
@@ -183,14 +154,14 @@ interface CheckoutFormProps {
   lines: CartLine[];
   defaultName: string;
   defaultPhone: string;
-  onOrderPlaced: (order: PlacedOrder) => void;
+  onOrderPlaced: (order: CustomerOrderDetail) => void;
 }
 
 function CheckoutForm({ lines, defaultName, defaultPhone, onOrderPlaced }: CheckoutFormProps) {
   const cart = useCart();
   const { review, refresh } = useCartReview(lines);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [formMessage, setFormMessage] = useState('');
+  const [formMessage, setFormMessage] = useState<ReactNode>('');
   const [conflict, setConflict] = useState<CheckoutConflict | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   // State updates are not immediate, so a fast double click could otherwise send two orders.
@@ -225,7 +196,7 @@ function CheckoutForm({ lines, defaultName, defaultPhone, onOrderPlaced }: Check
     setFormMessage('');
     setConflict(null);
     try {
-      const { data: order } = await api.post<{ data: PlacedOrder }>('/orders', { ...details, items });
+      const { data: order } = await api.post<{ data: CustomerOrderDetail }>('/orders', { ...details, items });
       // The server confirmed the order, so the cart can be emptied now and not before.
       onOrderPlaced(order);
       try {
@@ -264,8 +235,10 @@ function CheckoutForm({ lines, defaultName, defaultPhone, onOrderPlaced }: Check
     }
     // A lost connection or server error leaves it unclear whether the order was saved, so do not retry for the customer.
     setFormMessage(
-      'We could not confirm whether your order was placed. Your cart has been kept. '
-      + 'To avoid ordering twice, check your order history before you try again.',
+      <>
+        We could not confirm whether your order was placed. Your cart has been kept. To avoid ordering
+        twice, <Link to="/orders">check your orders</Link> before you try again.
+      </>,
     );
   }
 
@@ -501,7 +474,7 @@ function OrderSummary({ review, onAcceptPrices }: { review: CartReview; onAccept
   );
 }
 
-function OrderConfirmation({ order }: { order: PlacedOrder }) {
+function OrderConfirmation({ order }: { order: CustomerOrderDetail }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   // Move to the top and focus the heading so the confirmation is the first thing seen and announced.
@@ -516,40 +489,16 @@ function OrderConfirmation({ order }: { order: PlacedOrder }) {
         <p className="checkout-confirmation__eyebrow">Order #{order.id}</p>
         <h1 ref={headingRef} tabIndex={-1}>Thank you, your order is placed</h1>
         <p>
-          Pay <strong>{money(Number(order.total_amount))}</strong> in cash on delivery. Each seller confirms and
+          Pay <strong>{money(Number(order.payable_amount))}</strong> in cash on delivery. Each seller confirms and
           ships their part of the order separately.
         </p>
 
-        {order.seller_orders.map((sellerOrder) => (
-          <section key={sellerOrder.id} className="checkout-seller">
-            <h2>{sellerOrder.seller.store_name} <span className="checkout-status">{sellerOrder.status.toLowerCase()}</span></h2>
-            <ul>
-              {sellerOrder.items.map((item) => (
-                <li key={item.id}>
-                  <span className="checkout-seller__name">{item.quantity} × {item.product_name}</span>
-                  <span>{money(Number(item.line_total))}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="checkout-seller__subtotal">Subtotal <strong>{money(Number(sellerOrder.subtotal))}</strong></p>
-          </section>
-        ))}
+        <OrderDetails order={order} />
 
-        <dl className="checkout-total">
-          <div>
-            <dt>Order total</dt>
-            <dd>{money(Number(order.total_amount))}</dd>
-          </div>
-        </dl>
-
-        <div className="checkout-confirmation__delivery">
-          <h2>Delivery to</h2>
-          <p>{order.recipient_name} · {order.recipient_phone}</p>
-          <p>{order.shipping_address}</p>
-          {order.notes && <p>Notes: {order.notes}</p>}
+        <div className="row">
+          <Button as={Link} to={`/orders/${order.id}`} variant="secondary">Track this order</Button>
+          <Button as={Link} to="/shop">Continue shopping</Button>
         </div>
-
-        <div className="row"><Button as={Link} to="/shop">Continue shopping</Button></div>
       </div>
     </section>
   );

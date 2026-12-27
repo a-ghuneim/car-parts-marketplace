@@ -1,7 +1,9 @@
 import type { Knex } from "knex";
 import db from "../config/database.js";
 import { AppError, CheckoutConflictError } from "../errors/AppError.js";
+import type { PaginationInput } from "../validators/common.validator.js";
 import type { CreateOrderInput, OrderItemInput } from "../validators/orders.validator.js";
+import { listPage } from "./pagination.service.js";
 
 // orders.total_amount and seller_orders.subtotal are NUMERIC(12, 2): at most 9,999,999,999.99.
 const maxOrderAmountCents = 999_999_999_999n;
@@ -38,6 +40,18 @@ export function formatCents(cents: bigint): string {
   const whole = cents / 100n;
   const fraction = (cents % 100n).toString().padStart(2, "0");
   return `${whole}.${fraction}`;
+}
+
+function formatPaymentMethod(paymentMethod: string) {
+  return paymentMethodLabels[paymentMethod] ?? paymentMethod.toUpperCase();
+}
+
+/** What the customer still pays: cancelled seller orders stay in the history but are not paid. */
+function payableAmount(sellerOrders: { subtotal: string; status: string }[]) {
+  const payableCents = sellerOrders
+    .filter(sellerOrder => sellerOrder.status !== "cancelled")
+    .reduce((sum, sellerOrder) => sum + toCents(sellerOrder.subtotal), 0n);
+  return formatCents(payableCents);
 }
 
 async function lockActiveCustomer(transaction: Knex.Transaction, customerId: number) {
@@ -290,11 +304,6 @@ export async function getCustomerOrder(customerId: number, orderId: number, conn
     .orderBy("id")
     .select("id", "seller_order_id", "product_id", "product_name", "product_condition", "quantity", "unit_price");
 
-  // Cancelled seller orders stay in the history but are no longer payable.
-  const payableCents = sellerOrders
-    .filter(sellerOrder => sellerOrder.status !== "cancelled")
-    .reduce((sum, sellerOrder) => sum + toCents(sellerOrder.subtotal), 0n);
-
   return {
     id: order.id,
     customer_id: order.customer_id,
@@ -302,9 +311,9 @@ export async function getCustomerOrder(customerId: number, orderId: number, conn
     recipient_phone: order.recipient_phone,
     shipping_address: order.shipping_address,
     notes: order.notes,
-    payment_method: paymentMethodLabels[order.payment_method] ?? order.payment_method.toUpperCase(),
+    payment_method: formatPaymentMethod(order.payment_method),
     total_amount: order.total_amount,
-    payable_amount: formatCents(payableCents),
+    payable_amount: payableAmount(sellerOrders),
     created_at: order.created_at,
     seller_orders: sellerOrders.map(sellerOrder => ({
       id: sellerOrder.id,
@@ -323,5 +332,62 @@ export async function getCustomerOrder(customerId: number, orderId: number, conn
           line_total: formatCents(toCents(item.unit_price) * BigInt(item.quantity)),
         })),
     })),
+  };
+}
+
+interface OrderSummaryRow {
+  id: number;
+  created_at: Date;
+  total_amount: string;
+  payment_method: string;
+}
+
+/** The customer's own orders, newest first, with each seller's part and its status. */
+export async function listCustomerOrders(customerId: number, { page, limit }: PaginationInput) {
+  const query = db<OrderSummaryRow>("orders")
+    .where("customer_id", customerId)
+    // The ID breaks ties between orders placed in the same instant, so pages never overlap.
+    .orderBy([{ column: "created_at", order: "desc" }, { column: "id", order: "desc" }])
+    .select("id", "created_at", "total_amount", "payment_method");
+  const result = await listPage(query, page, limit);
+  const orders = result.data as OrderSummaryRow[];
+
+  const orderIds = orders.map(order => order.id);
+  const sellerOrders = orderIds.length === 0 ? [] : await db("seller_orders as so")
+    .join("seller_profiles as s", "s.id", "so.seller_id")
+    .leftJoin("order_items as i", "i.seller_order_id", "so.id")
+    .whereIn("so.order_id", orderIds)
+    .groupBy("so.id", "s.store_name")
+    .orderBy("so.id")
+    .select(
+      "so.id",
+      "so.order_id",
+      "so.seller_id",
+      "s.store_name",
+      "so.subtotal",
+      "so.status",
+      db.raw("COALESCE(SUM(i.quantity), 0) AS item_count"),
+    );
+
+  return {
+    ...result,
+    data: orders.map(order => {
+      const orderSellerOrders = sellerOrders.filter(sellerOrder => sellerOrder.order_id === order.id);
+      return {
+        id: order.id,
+        created_at: order.created_at,
+        total_amount: order.total_amount,
+        payable_amount: payableAmount(orderSellerOrders),
+        payment_method: formatPaymentMethod(order.payment_method),
+        seller_orders: orderSellerOrders.map(sellerOrder => ({
+          id: sellerOrder.id,
+          seller: { id: sellerOrder.seller_id, store_name: sellerOrder.store_name },
+          subtotal: sellerOrder.subtotal,
+          status: sellerOrder.status.toUpperCase(),
+          // PostgreSQL returns SUM as a bigint string; the units in one seller order fit in a number.
+          item_count: Number(sellerOrder.item_count),
+        })),
+      };
+    }),
   };
 }

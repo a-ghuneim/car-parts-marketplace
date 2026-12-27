@@ -7,6 +7,9 @@ const statusTones: Record<string, string> = {
   PENDING: 'status-badge--pending',
   REJECTED: 'status-badge--negative',
   SUSPENDED: 'status-badge--negative',
+  // Seller order statuses; CONFIRMED and SHIPPED keep the neutral look while the order is on its way.
+  DELIVERED: 'status-badge--positive',
+  CANCELLED: 'status-badge--negative',
 };
 
 export default function StatusBadge({ status }: { status: string }) {

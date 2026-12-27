@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { databaseIdSchema } from "./common.validator.js";
+import { databaseIdSchema, paginationSchema } from "./common.validator.js";
 
 // PostgreSQL text columns cannot store the null character, so reject it with a clear message.
 const withoutNullCharacters = (text: string) => !text.includes("\0");
@@ -41,3 +41,5 @@ export const createOrderSchema = z.strictObject({
 
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 export type OrderItemInput = CreateOrderInput["items"][number];
+
+export const orderListQuerySchema = paginationSchema;

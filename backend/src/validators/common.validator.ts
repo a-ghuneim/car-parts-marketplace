@@ -11,5 +11,7 @@ export const paginationSchema = z.strictObject({
   limit: integerString.pipe(z.number().int().max(100)).prefault("10"),
 });
 
+export type PaginationInput = z.infer<typeof paginationSchema>;
+
 export const emailSchema = z.string().trim().toLowerCase().max(254).pipe(z.email());
 export const passwordSchema = z.string().min(12).max(128);

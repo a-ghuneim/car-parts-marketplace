@@ -111,6 +111,7 @@ export default function Navbar({ cartCount = 0 }: NavbarProps) {
                   <Icon name="user" size={18} /> {user.name}
                 </Link>
               )}
+              {user.role === 'CUSTOMER' && <Link to="/orders">My orders</Link>}
               <Link to="/profile">Profile</Link>
               <LogoutButton variant="dark" size="sm" />
             </>
