@@ -1,7 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import AddToCartButton from '@/components/products/AddToCartButton';
 import { Button, DataState, Skeleton, StockBadge } from '@/components/ui';
-import { useCart } from '@/context/useCart';
 import { useAsync } from '@/hooks/useAsync';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { api } from '@/lib/api';
@@ -30,7 +30,6 @@ interface ProductDetailsData {
 
 export default function ProductDetails() {
   const { id = '' } = useParams();
-  const cart = useCart();
   const loadProduct = useCallback(async (signal: AbortSignal) => {
     const response = await api.get<{ data: ProductDetailsData }>(`/products/${id}`, { signal });
     return response.data;
@@ -61,7 +60,9 @@ export default function ProductDetails() {
               {item.part_number && <p>OEM / part number: {item.part_number}</p>}
               <p className="product-details__price">{money(Number(item.price))}</p>
               <StockBadge stock={item.stock} />
-              <ProductPurchaseAction productId={item.id} stock={item.stock} price={item.price} cartAvailable={cart.available} addToCart={cart.add} />
+              <div className="product-details__purchase">
+                <AddToCartButton productId={item.id} productName={item.name} price={item.price} stock={item.stock} />
+              </div>
               <p>{item.description}</p>
               {item.condition === 'USED' && (
                 <section className="product-details__condition stack">
@@ -88,43 +89,5 @@ export default function ProductDetails() {
         )}
       </DataState>
     </section>
-  );
-}
-
-function ProductPurchaseAction({
-  productId,
-  stock,
-  price,
-  cartAvailable,
-  addToCart,
-}: {
-  productId: number;
-  stock: number;
-  price: string;
-  cartAvailable: boolean;
-  addToCart: (id: number, quantity: number, stock: number, price: string) => void;
-}) {
-  const [message, setMessage] = useState('');
-  const [isError, setIsError] = useState(false);
-  const isOutOfStock = stock === 0;
-
-  function handleAddToCart() {
-    try {
-      addToCart(productId, 1, stock, price);
-      setMessage('Added to cart.');
-      setIsError(false);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Unable to add this product to the cart.');
-      setIsError(true);
-    }
-  }
-
-  return (
-    <div className="product-details__purchase stack">
-      <Button disabled={isOutOfStock || !cartAvailable} onClick={handleAddToCart}>
-        {isOutOfStock ? 'Out of stock' : cartAvailable ? 'Add to cart' : 'Cart unavailable'}
-      </Button>
-      {message && <p role={isError ? 'alert' : 'status'}>{message}</p>}
-    </div>
   );
 }
