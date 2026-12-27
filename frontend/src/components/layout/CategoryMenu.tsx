@@ -32,13 +32,18 @@ export default function CategoryMenu() {
             <div className="category-menu__grid">
               {list.map((category, index) => (
                 <section key={category.id} className="category-menu__group" style={{ '--i': index } as CSSProperties}>
-                  <span className="category-menu__glyph"><PartGlyph name={category.icon} /></span>
-                  <h2><Link to={categoryUrl(category.slug)}>{category.name}</Link></h2>
-                  <ul>
-                    {category.subcategories.map((sub) => (
-                      <li key={sub.id}><Link to={categoryUrl(category.slug, sub.slug)}>{sub.name}</Link></li>
-                    ))}
-                  </ul>
+                  {/* The icon is the largest target, so it opens the category together with its name. */}
+                  <Link to={categoryUrl(category.slug)} className="category-menu__link">
+                    <span className="category-menu__glyph"><PartGlyph name={category.icon} /></span>
+                    <h2>{category.name}</h2>
+                  </Link>
+                  {category.subcategories.length > 0 && (
+                    <ul>
+                      {category.subcategories.map((sub) => (
+                        <li key={sub.id}><Link to={categoryUrl(category.slug, sub.slug)}>{sub.name}</Link></li>
+                      ))}
+                    </ul>
+                  )}
                 </section>
               ))}
             </div>
