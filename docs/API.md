@@ -492,6 +492,8 @@ Use React Context as the state source and localStorage to persist product_id and
 
 Fetch current details via GET /products/:id when opening cart/checkout; a 404 means unavailable, and zero stock means not purchasable. Show estimates grouped by seller, flag changed prices/stock, and never put recipient addresses, payment info or authentication secrets into cart storage. No cross-device cart synchronization.
 
+Each stored cart line is `{"product_id": 5, "quantity": 2, "seen_price": "45.00"}`. `seen_price` is the unit price last shown to the shopper (on the product page, or when they accept a change in the cart); the cart compares it with the current price to flag a change. It is display data only. Cart totals use current prices, leave out unavailable, out-of-stock and over-stock lines, and are labelled as estimates; the server's checkout total is authoritative.
+
 ### POST /orders
 
 Customer authentication required. Send one item per product (merge duplicates in React; backend rejects duplicate product IDs). Item product_id and quantity are required. Optional expected_unit_price allows change detection, not client price control. The frontend should send the price last displayed to the customer for every item.
