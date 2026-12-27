@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
-import { AppError } from "../errors/AppError.js";
+import { AppError, CheckoutConflictError } from "../errors/AppError.js";
 
 const defaultErrorCodes: Record<number, string> = {
   400: "VALIDATION_ERROR",
@@ -41,12 +41,17 @@ export function errorHandler(error: unknown, _req: Request, res: Response, next:
     return;
   }
 
-  const { statusCode, message, details, code } = publicError(error);
+  const appError = publicError(error);
+  const { statusCode, message, details, code } = appError;
   const fieldErrors = details && Object.entries(details).flatMap(([field, messages]) =>
     messages.map(message => ({ field, message })),
   );
   res.status(statusCode).json({
     success: false,
-    error: { code: code ?? defaultErrorCodes[statusCode], message, details: fieldErrors },
+    error: {
+      code: code ?? defaultErrorCodes[statusCode],
+      message,
+      details: appError instanceof CheckoutConflictError ? appError.conflict : fieldErrors,
+    },
   });
 }

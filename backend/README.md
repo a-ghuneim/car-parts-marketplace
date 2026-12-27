@@ -25,4 +25,4 @@ Shared TypeScript types live in `src/types`, while database migrations and seed 
 
 When a request fails, [`src/middleware/error.middleware.ts`](src/middleware/error.middleware.ts) turns the error into a JSON response the frontend can display. The [API guide](../docs/API.md) lists the routes and response formats.
 
-Run `npm run build` to check the TypeScript code. Run `npm test` with `RUN_DB_TESTS=1` and a local PostgreSQL connection to run the database integrity test in a temporary schema.
+Run `npm run build` to check the TypeScript code. Run `npm test` with `RUN_DB_TESTS=1` and a local PostgreSQL connection to also run the database tests, such as the [checkout test](test/checkout.db.test.mjs). Each run migrates its own temporary schema and drops it afterwards, so your data is not touched; the database user needs permission to create schemas. Without `RUN_DB_TESTS=1` those tests are skipped.
