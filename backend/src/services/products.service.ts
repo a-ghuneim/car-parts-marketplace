@@ -12,7 +12,7 @@ import type {
   ProductPatchInput,
   PublicProductFilters,
 } from "../validators/products.validator.js";
-import { validateProductInput } from "../validators/products.validator.js";
+import { compatibilityKey, validateProductInput } from "../validators/products.validator.js";
 import { listPage } from "./pagination.service.js";
 
 function productSummary(connection: Knex, sellerId: number) {
@@ -216,6 +216,7 @@ export async function getProduct(sellerId: number, productId: number, connection
       "b.name as car_make",
       "f.year_from",
       "f.year_to",
+      connection.raw("(m.is_active AND b.is_active) as is_active"),
     )
     .orderBy("f.id");
 
@@ -241,7 +242,12 @@ function createImageUpload(image: Buffer) {
   return { image, filename, filePath: resolve(uploadDirectory, filename), imageUrl: `/uploads/${filename}` };
 }
 
-async function validateProductReferences(transaction: Knex.Transaction, sellerId: number, input: ProductInput) {
+async function validateProductReferences(
+  transaction: Knex.Transaction,
+  sellerId: number,
+  input: ProductInput,
+  savedCompatibilities: ProductInput["compatibilities"] = [],
+) {
   const seller = await transaction("seller_profiles as s")
     .join("users as u", "s.user_id", "u.id")
     .where({
@@ -264,15 +270,23 @@ async function validateProductReferences(transaction: Knex.Transaction, sellerId
     throw new AppError(400, "Active category required");
   }
 
-  const modelIds = new Set(input.compatibilities.map(vehicle => vehicle.car_model_id));
-  const models = await transaction("car_models as m")
-    .join("car_makes as b", "b.id", "m.make_id")
-    .whereIn("m.id", [...modelIds])
-    .where({ "m.is_active": true, "b.is_active": true })
-    .forShare()
-    .select("m.id");
-  if (models.length !== modelIds.size) {
-    throw new AppError(400, "Active models and manufacturers required");
+  // A saved row stays valid after an admin archives its vehicle, so the seller can still
+  // edit the listing. New or changed rows must use an active model and manufacturer.
+  const savedRanges = new Set(savedCompatibilities.map(compatibilityKey));
+  const addedVehicles = input.compatibilities.filter(vehicle => !savedRanges.has(compatibilityKey(vehicle)));
+  const modelIds = new Set(addedVehicles.map(vehicle => vehicle.car_model_id));
+  if (modelIds.size > 0) {
+    const models = await transaction("car_models as m")
+      .join("car_makes as b", "b.id", "m.make_id")
+      .whereIn("m.id", [...modelIds])
+      .where({ "m.is_active": true, "b.is_active": true })
+      .forShare()
+      .select("m.id");
+    if (models.length !== modelIds.size) {
+      throw new AppError(400, "Active models and manufacturers required", {
+        compatibilities: ["Choose an active manufacturer and model for each vehicle"],
+      });
+    }
   }
 
   return seller;
@@ -359,11 +373,10 @@ export async function updateProduct(
         throw new AppError(404, "Product not found");
       }
 
-      const currentCompatibilities = patch.compatibilities === undefined
-        ? await transaction("product_compatibilities")
-          .where({ product_id: productId })
-          .select("car_model_id", "year_from", "year_to")
-        : patch.compatibilities;
+      const savedCompatibilities = await transaction("product_compatibilities")
+        .where({ product_id: productId })
+        .select("car_model_id", "year_from", "year_to");
+      const currentCompatibilities = patch.compatibilities ?? savedCompatibilities;
       const conditionNotes = patch.condition === "NEW" && patch.condition_notes === undefined
         ? null
         : patch.condition_notes ?? existing.condition_notes;
@@ -386,7 +399,7 @@ export async function updateProduct(
         throw new AppError(400, "Used parts require a photograph");
       }
 
-      const seller = await validateProductReferences(transaction, sellerId, input);
+      const seller = await validateProductReferences(transaction, sellerId, input, savedCompatibilities);
       const { compatibilities, condition, ...values } = input;
       replacedImageUrl = upload ? existing.image_url : null;
       await transaction("products")

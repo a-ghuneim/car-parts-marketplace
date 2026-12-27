@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseProductData, parseProductPatchData } from "../dist/validators/products.validator.js";
+import {
+  parseProductData,
+  parseProductPatchData,
+  validateProductInput,
+} from "../dist/validators/products.validator.js";
 
 const usedListing = {
   name: "Used alternator",
@@ -60,4 +64,61 @@ test("create and edit reject invalid prices and stock", () => {
       error => error.statusCode === 400,
     );
   }
+});
+
+const corolla2014 = { car_model_id: 4, year_from: 2014, year_to: 2019 };
+
+test("create and edit accept multiple compatibility ranges", () => {
+  const compatibilities = [
+    corolla2014,
+    { car_model_id: 4, year_from: 2020, year_to: 2024 },
+    { car_model_id: 7, year_from: 2014, year_to: 2014 },
+  ];
+  const listing = JSON.stringify({ ...usedListing, compatibilities });
+  assert.deepEqual(parseProductData(listing).compatibilities, compatibilities);
+  assert.deepEqual(parseProductPatchData(JSON.stringify({ compatibilities })), { compatibilities });
+});
+
+test("create defaults compatibilities to an empty list and edit leaves them out", () => {
+  assert.deepEqual(parseProductData(JSON.stringify(usedListing)).compatibilities, []);
+  assert.equal("compatibilities" in parseProductPatchData('{"stock":3}'), false);
+  assert.deepEqual(parseProductPatchData('{"compatibilities":[]}'), { compatibilities: [] });
+});
+
+test("create and edit reject a starting year after the ending year", () => {
+  const compatibilities = [{ car_model_id: 4, year_from: 2020, year_to: 2019 }];
+  const isYearOrderError = error => error.statusCode === 400
+    && error.details.compatibilities.includes("Starting year cannot exceed ending year");
+  assert.throws(() => parseProductData(JSON.stringify({ ...usedListing, compatibilities })), isYearOrderError);
+  assert.throws(() => parseProductPatchData(JSON.stringify({ compatibilities })), isYearOrderError);
+});
+
+test("create and edit reject years before 1900 and invalid vehicle values", () => {
+  const invalidVehicles = [
+    { car_model_id: 4, year_from: 1899, year_to: 2000 },
+    { car_model_id: 4, year_from: 2000.5, year_to: 2001 },
+    { car_model_id: 4, year_from: "2014", year_to: 2019 },
+    { car_model_id: 0, year_from: 2014, year_to: 2019 },
+    { ...corolla2014, product_id: 9 },
+  ];
+  for (const vehicle of invalidVehicles) {
+    const data = JSON.stringify({ compatibilities: [vehicle] });
+    assert.throws(() => parseProductPatchData(data), error => error.statusCode === 400 && Boolean(error.details.compatibilities));
+  }
+});
+
+test("create rejects duplicate compatibility ranges with a field message", () => {
+  const listing = JSON.stringify({ ...usedListing, compatibilities: [corolla2014, { ...corolla2014 }] });
+  assert.throws(
+    () => parseProductData(listing),
+    error => error.statusCode === 400
+      && error.details.compatibilities.includes("Each vehicle model and year range can be listed only once"),
+  );
+});
+
+test("merged edits reject duplicate compatibility ranges", () => {
+  assert.throws(
+    () => validateProductInput({ ...usedListing, compatibilities: [corolla2014, corolla2014] }),
+    error => error.statusCode === 400 && Boolean(error.details.compatibilities),
+  );
 });
