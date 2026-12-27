@@ -11,6 +11,9 @@ import './overview.css';
 interface Stat {
   label: string;
   value: string;
+  description?: string;
+  to?: string;
+  actionLabel?: string;
 }
 
 interface Task {
@@ -31,9 +34,35 @@ const count = (value: number) => value.toLocaleString('en-US');
 function sellerOverview(d: SellerDashboard): OverviewData {
   return {
     stats: [
-      { label: 'Listings', value: count(d.product_count) },
-      { label: 'Orders to confirm', value: count(d.pending_order_count) },
-      { label: 'Delivered sales', value: money(Number(d.delivered_sales_total)) },
+      {
+        label: 'Products',
+        value: count(d.product_count),
+        to: '/dashboard/listings',
+        actionLabel: 'Manage listings',
+      },
+      {
+        label: 'Low stock (1-3)',
+        value: count(d.low_stock_count),
+        to: '/dashboard/listings',
+        actionLabel: 'View listings',
+      },
+      {
+        label: 'Out of stock',
+        value: count(d.out_of_stock_count),
+        to: '/dashboard/listings',
+        actionLabel: 'View listings',
+      },
+      {
+        label: 'Pending orders',
+        value: count(d.pending_order_count),
+        to: '/dashboard/orders',
+        actionLabel: 'View orders',
+      },
+      {
+        label: 'Delivered sales',
+        value: money(Number(d.delivered_sales_total)),
+        description: 'Delivered subtotals; payment is not verified.',
+      },
     ],
     tasks: [
       { total: d.pending_order_count, one: 'order to confirm', many: 'orders to confirm', to: '/dashboard/orders', icon: 'box' },
@@ -73,14 +102,20 @@ export default function Overview({ role }: { role: DashboardRole }) {
         {({ stats, tasks }) => (
           <div className="overview">
             <section className="overview__stats" aria-label="Totals">
-              <dl>
-                {stats.map((stat) => (
-                  <div key={stat.label} className="panel stat">
-                    <dt>{stat.label}</dt>
-                    <dd>{stat.value}</dd>
-                  </div>
-                ))}
-              </dl>
+              {role === 'seller' ? (
+                <div className="overview__seller-stats">
+                  {stats.map((stat) => <StatCard key={stat.label} stat={stat} />)}
+                </div>
+              ) : (
+                <dl>
+                  {stats.map((stat) => (
+                    <div key={stat.label} className="panel stat">
+                      <dt>{stat.label}</dt>
+                      <dd>{stat.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
             </section>
             <TaskList tasks={tasks} />
           </div>
@@ -88,6 +123,24 @@ export default function Overview({ role }: { role: DashboardRole }) {
       </DataState>
     </div>
   );
+}
+
+function StatCard({ stat }: { stat: Stat }) {
+  const className = stat.to ? 'panel stat stat--seller stat--link' : 'panel stat stat--seller';
+  const contents = (
+    <>
+      <span className="stat__label">{stat.label}</span>
+      <span className="stat__value">{stat.value}</span>
+      {stat.description && <span className="stat__description">{stat.description}</span>}
+      {stat.to && <span className="stat__action">{stat.actionLabel ?? 'View'}</span>}
+    </>
+  );
+
+  if (stat.to) {
+    return <Link className={className} to={stat.to}>{contents}</Link>;
+  }
+
+  return <div className={className}>{contents}</div>;
 }
 
 function TaskList({ tasks }: { tasks: Task[] }) {
