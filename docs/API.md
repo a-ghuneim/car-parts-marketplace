@@ -584,6 +584,13 @@ Backend flow:
 
 payable_amount is derived from non-CANCELLED seller subtotals. Original total_amount and seller subtotals remain unchanged. No payment gateway, shipping fees or tax calculation in the MVP.
 
+Implementation notes (CPM-51):
+- The transaction locks the customer's user row (shared), then the product rows in ascending ID order (`FOR UPDATE`), then the categories, seller profiles and seller users (shared, in ID order). Admin updates to those rows wait for the order to commit, and checkouts that share products queue instead of deadlocking.
+- Conflicts are checked in this order: PRODUCT_UNAVAILABLE, then INSUFFICIENT_STOCK, then PRICE_CHANGED. Each 409 lists every affected line.
+- In PRICE_CHANGED details, `expected_unit_price` is null for a line sent without one.
+- Money is computed in exact integer cents from the database NUMERIC values. A total above 9,999,999,999.99 (the NUMERIC(12,2) limit) returns 400.
+- A customer whose account is no longer active receives 403. `notes` that are blank are stored as null.
+
 #### Price change conflict
 
 409 response example (if product 5 changed from $45 to $50):
