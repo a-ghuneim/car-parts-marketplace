@@ -1,28 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useSearchParams } from 'react-router-dom';
-import { Button, DataState, Input, Select, Skeleton, StockBadge } from '@/components/ui';
+import { Button, DataState, Input, Select } from '@/components/ui';
+import ProductCard, { ProductCardSkeleton } from '@/components/ProductCard';
 import { useCategories } from '@/context/CategoriesContext';
 import { useAsync } from '@/hooks/useAsync';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { api } from '@/lib/api';
-import { formatEnumLabel, money } from '@/lib/format';
+import { getVehicles, vehicleYears } from '@/services/catalog';
+import type { ProductSummary } from '@/types/api';
 import './shop.css';
 
-interface Product {
-  id: number;
-  name: string;
-  part_number: string | null;
-  condition: string;
-  price: string;
-  stock: number;
-  image_url: string;
-  category: { id: number; name: string };
-  seller: { id: number; store_name: string; location: string };
-}
-
 interface ProductResponse {
-  data: Product[];
+  data: ProductSummary[];
   meta: { page: number; limit: number; total: number; total_pages: number };
 }
 
@@ -30,7 +19,7 @@ export default function Shop() {
   usePageTitle('Shop parts');
   const [searchParams, setSearchParams] = useSearchParams();
   const categories = useCategories();
-  const apiOrigin = new URL(import.meta.env.VITE_API_URL ?? '/api', window.location.origin).origin;
+  const vehicles = useAsync(getVehicles);
   const page = Math.max(Number(searchParams.get('page') ?? '1') || 1, 1);
   const urlSearch = searchParams.get('search') ?? searchParams.get('q') ?? '';
   const [searchTerm, setSearchTerm] = useState(urlSearch);
@@ -70,6 +59,9 @@ export default function Shop() {
       'max_price',
       'in_stock',
       'sort',
+      'make_id',
+      'model_id',
+      'year',
     ]) {
       const value = searchParams.get(key);
       if (value) params[key] = value;
@@ -95,6 +87,13 @@ export default function Shop() {
     } else {
       nextParams.delete(name);
     }
+    if (name === 'make_id') {
+      nextParams.delete('model_id');
+      nextParams.delete('year');
+    }
+    if (name === 'model_id') {
+      nextParams.delete('year');
+    }
     nextParams.delete('page');
     setSearchParams(nextParams);
   }
@@ -112,6 +111,10 @@ export default function Shop() {
   const categoryOptions = categories.status === 'success'
     ? categories.data.map(category => ({ value: String(category.id), label: category.name }))
     : [];
+  const makes = vehicles.status === 'success' ? vehicles.data : [];
+  const selectedMakeId = searchParams.get('make_id') ?? '';
+  const selectedModelId = searchParams.get('model_id') ?? '';
+  const models = makes.find(make => String(make.id) === selectedMakeId)?.models ?? [];
 
   return (
     <section className="container page stack stack--lg">
@@ -142,6 +145,34 @@ export default function Shop() {
             value={searchParams.get('condition') ?? ''}
             onChange={(event) => updateFilter('condition', event.target.value)}
           />
+          {vehicles.status === 'error' && (
+            <DataState state={vehicles} onRetry={vehicles.reload}>{() => null}</DataState>
+          )}
+          <Select
+            label="Make"
+            placeholder={vehicles.status === 'loading' ? 'Loading makes' : makes.length ? 'Any make' : 'No makes available'}
+            options={makes.map(make => ({ value: String(make.id), label: make.name }))}
+            value={selectedMakeId}
+            disabled={vehicles.status !== 'success' || makes.length === 0}
+            onChange={(event) => updateFilter('make_id', event.target.value)}
+          />
+          <Select
+            label="Model"
+            placeholder="Any model"
+            options={models.map(model => ({ value: String(model.id), label: model.name }))}
+            value={selectedModelId}
+            disabled={!selectedMakeId || models.length === 0}
+            onChange={(event) => updateFilter('model_id', event.target.value)}
+          />
+          <Select
+            label="Year"
+            placeholder={selectedModelId ? 'Any year' : 'Select a model first'}
+            options={vehicleYears}
+            value={searchParams.get('year') ?? ''}
+            disabled={!selectedModelId}
+            onChange={(event) => updateFilter('year', event.target.value)}
+          />
+          <p className="shop-filters__note">Vehicle compatibility is seller-declared. Verify fitment with the seller before purchase.</p>
           <div className="shop-filters__prices">
             <Input
               label="Min price"
@@ -189,7 +220,7 @@ export default function Shop() {
           <DataState
             state={products}
             onRetry={products.reload}
-            skeleton={<div className="shop-grid"><ShopSkeleton /><ShopSkeleton /><ShopSkeleton /></div>}
+            skeleton={<div className="shop-grid"><ProductCardSkeleton /><ProductCardSkeleton /><ProductCardSkeleton /></div>}
             isEmpty={(response) => response.data.length === 0}
             empty="No parts match your filters."
           >
@@ -198,19 +229,7 @@ export default function Shop() {
                 <p className="shop-results__count">{response.meta.total} {response.meta.total === 1 ? 'part' : 'parts'} found</p>
                 <div className="shop-grid">
                   {response.data.map((product) => (
-                    <article className="panel shop-card" key={product.id}>
-                      <img src={new URL(product.image_url, apiOrigin).href} alt="" />
-                      <div className="shop-card__body">
-                        <p className="shop-card__category">{product.category.name}</p>
-                        <h2><Link to={`/products/${product.id}`}>{product.name}</Link></h2>
-                        {product.part_number && <p className="shop-card__part">OEM: {product.part_number}</p>}
-                        <p>{formatEnumLabel(product.condition)} · <StockBadge stock={product.stock} /></p>
-                        <div className="shop-card__footer">
-                          <strong>{money(Number(product.price))}</strong>
-                          <span>{product.seller.store_name}</span>
-                        </div>
-                      </div>
-                    </article>
+                    <ProductCard key={product.id} product={product} />
                   ))}
                 </div>
                 <div className="shop-pagination">
@@ -224,18 +243,5 @@ export default function Shop() {
         </div>
       </div>
     </section>
-  );
-}
-
-function ShopSkeleton() {
-  return (
-    <div className="panel shop-card shop-card--loading">
-      <Skeleton height={180} />
-      <div className="shop-card__body stack">
-        <Skeleton height={18} width="35%" />
-        <Skeleton height={28} />
-        <Skeleton height={18} width="60%" />
-      </div>
-    </div>
   );
 }

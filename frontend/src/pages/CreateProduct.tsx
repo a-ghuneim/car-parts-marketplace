@@ -18,6 +18,7 @@ interface ProductDetails {
   part_number: string | null;
   condition: string;
   condition_notes: string | null;
+  status: string;
   category: { id: number; name: string };
   price: string;
   stock: number;
@@ -180,6 +181,7 @@ export default function CreateProduct() {
 
 function ProductForm({ product }: { product: ProductDetails | null }) {
   const isEditing = product !== null;
+  const [categoryId, setCategoryId] = useState(product ? String(product.category.id) : '');
   const [isUsed, setIsUsed] = useState(product?.condition === 'USED');
   const [price, setPrice] = useState(product?.price ?? '');
   const [vehicleRowIds, setVehicleRowIds] = useState<number[]>(
@@ -190,6 +192,7 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
   const [previewUrl, setPreviewUrl] = useState('');
   const [message, setMessage] = useState('');
   const [messageRole, setMessageRole] = useState<'status' | 'alert'>('alert');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isSaving, setIsSaving] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
   const apiOrigin = new URL(import.meta.env.VITE_API_URL ?? '/api', window.location.origin).origin;
@@ -223,6 +226,18 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
     }
     setPhoto(file);
     setPreviewUrl(file ? URL.createObjectURL(file) : '');
+    setMessage('');
+  }
+
+  function clearFieldError(field: string) {
+    setFieldErrors((errors) => {
+      if (!(field in errors)) {
+        return errors;
+      }
+      const nextErrors = { ...errors };
+      delete nextErrors[field];
+      return nextErrors;
+    });
     setMessage('');
   }
 
@@ -287,6 +302,8 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
     if (photo) upload.set('image', photo);
 
     setIsSaving(true);
+    setFieldErrors({});
+    setMessage('');
     try {
       if (product) {
         await api.patch(`/products/${product.id}`, upload);
@@ -304,10 +321,18 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
       }
     } catch (error) {
       setMessage(describeSaveError(error));
+      if (error instanceof ApiError) {
+        setFieldErrors(error.fields);
+      }
+      setMessage(error instanceof Error ? error.message : isEditing ? 'Product update failed.' : 'Product creation failed.');
       setMessageRole('alert');
     } finally {
       setIsSaving(false);
     }
+  }
+
+  if (product?.status === 'REMOVED') {
+    return <p role="alert">This listing was removed and cannot be edited.</p>;
   }
 
   return (
@@ -315,22 +340,55 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
       <h1>{isEditing ? 'Edit product' : 'Create product'}</h1>
       <div className="panel stack stack--lg">
         <div className="form-grid">
-          <Input className="form-grid__wide" label="Name" name="name" defaultValue={product?.name} required maxLength={200} />
-          <Textarea className="form-grid__wide" label="Description" name="description" defaultValue={product?.description} required />
+          <Input
+            className="form-grid__wide"
+            label="Name"
+            name="name"
+            defaultValue={product?.name}
+            onChange={() => clearFieldError('name')}
+            error={fieldErrors.name}
+            required
+            maxLength={200}
+          />
+          <Textarea
+            className="form-grid__wide"
+            label="Description"
+            name="description"
+            defaultValue={product?.description}
+            onChange={() => clearFieldError('description')}
+            error={fieldErrors.description}
+            required
+          />
           <ReferenceSelect
             label="Category"
             path="/categories"
             name="category"
-            value={product ? String(product.category.id) : undefined}
+            value={categoryId}
+            onChange={(value) => {
+              setCategoryId(value);
+              clearFieldError('category_id');
+            }}
+            error={fieldErrors.category_id}
             required
           />
-          <Input label="Part number" name="part_number" defaultValue={product?.part_number ?? ''} maxLength={100} />
+          <Input
+            label="Part number"
+            name="part_number"
+            defaultValue={product?.part_number ?? ''}
+            onChange={() => clearFieldError('part_number')}
+            error={fieldErrors.part_number}
+            maxLength={100}
+          />
           <div className="form-grid__wide form-grid product-form__inventory">
             <Select
               label="Condition"
               options={[{ value: 'NEW', label: 'New' }, { value: 'USED', label: 'Used' }]}
               value={isUsed ? 'USED' : 'NEW'}
-              onChange={(event) => setIsUsed(event.target.value === 'USED')}
+              onChange={(event) => {
+                setIsUsed(event.target.value === 'USED');
+                clearFieldError('condition');
+              }}
+              error={fieldErrors.condition}
             />
             <Input
               label="Price"
@@ -338,13 +396,28 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
               type="number"
               unit="USD"
               value={price}
-              onChange={(event) => setPrice(event.target.value)}
+              onChange={(event) => {
+                setPrice(event.target.value);
+                clearFieldError('price');
+              }}
+              error={fieldErrors.price}
               step=".01"
               min=".01"
               max="99999999.99"
               required
             />
-            <Input label="Stock" name="stock" type="number" defaultValue={product?.stock} step="1" min="0" max="2147483647" required />
+            <Input
+              label="Stock"
+              name="stock"
+              type="number"
+              defaultValue={product?.stock}
+              onChange={() => clearFieldError('stock')}
+              error={fieldErrors.stock}
+              step="1"
+              min="0"
+              max="2147483647"
+              required
+            />
           </div>
           {Number(price) > 0 && Number.isFinite(Number(price)) && (
             <p className="form-grid__wide product-form__price-estimate" aria-live="polite">
@@ -357,6 +430,8 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
               label="Condition notes and known defects"
               name="notes"
               defaultValue={product?.condition_notes ?? ''}
+              onChange={() => clearFieldError('condition_notes')}
+              error={fieldErrors.condition_notes}
               required
             />
           )}
@@ -401,6 +476,8 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
             <p className="product-form__hint">No compatible vehicles added yet.</p>
           )}
           {vehicleRowIds.map((rowId, index) => (
+          {fieldErrors.compatibilities && <p className="form-message" role="alert">{fieldErrors.compatibilities}</p>}
+          {vehicleRowIds.map((rowId) => (
             <VehicleCompatibility
               key={rowId}
               position={index + 1}

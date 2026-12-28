@@ -7,6 +7,8 @@ const statusTones: Record<string, string> = {
   PENDING: 'status-badge--pending',
   REJECTED: 'status-badge--negative',
   SUSPENDED: 'status-badge--negative',
+  ARCHIVED: 'status-badge--pending',
+  REMOVED: 'status-badge--negative',
 };
 
 export default function StatusBadge({ status }: { status: string }) {

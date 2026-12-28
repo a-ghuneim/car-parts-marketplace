@@ -70,7 +70,10 @@ const productFields = z.strictObject({
   compatibilities: z.array(compatibility).default([]),
 });
 export const productPatchSchema = productFields
- .extend({ compatibilities: z.array(compatibility).optional() })
+ .extend({
+   compatibilities: z.array(compatibility).optional(),
+   status: z.enum(["ACTIVE", "ARCHIVED"]).optional(),
+ })
  .partial();
 
 const productSchema = productFields

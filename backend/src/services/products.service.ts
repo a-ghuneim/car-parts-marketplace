@@ -6,6 +6,7 @@ import sharp from "sharp";
 import db from "../config/database.js";
 import { uploadDirectory } from "../config/uploads.js";
 import { AppError } from "../errors/AppError.js";
+import type { AdminProductFilters } from "../validators/admin-products.validator.js";
 import type {
   ProductFilters,
   ProductInput,
@@ -54,6 +55,24 @@ function publicProductSummary(connection: Knex) {
       "p.image_url",
       connection.raw("upper(p.condition) as condition"),
       connection.raw("'ACTIVE' as status"),
+      connection.raw("json_build_object('id', c.id, 'name', c.name) as category"),
+      connection.raw("json_build_object('id', s.id, 'store_name', s.store_name, 'location', s.location) as seller"),
+    );
+}
+
+function adminProductSummary(connection: Knex) {
+  return connection("products as p")
+    .join("categories as c", "c.id", "p.category_id")
+    .join("seller_profiles as s", "s.id", "p.seller_id")
+    .join("users as u", "u.id", "s.user_id")
+    .select(
+      "p.id",
+      "p.name",
+      "p.part_number",
+      "p.price",
+      "p.stock",
+      "p.image_url",
+      connection.raw("upper(p.condition) as condition, upper(p.status) as status"),
       connection.raw("json_build_object('id', c.id, 'name', c.name) as category"),
       connection.raw("json_build_object('id', s.id, 'store_name', s.store_name, 'location', s.location) as seller"),
     );
@@ -171,6 +190,88 @@ export async function getPublicProduct(productId: number) {
     .orderBy("f.id");
 
   return { ...product, compatibilities };
+}
+
+export async function listAdminProducts({
+  search,
+  seller_id: sellerId,
+  category_id: categoryId,
+  condition,
+  status,
+  page,
+  limit,
+}: AdminProductFilters) {
+  const query = adminProductSummary(db).orderBy("p.id", "desc");
+
+  if (search) {
+    const pattern = `%${search}%`;
+    query.where(builder => builder
+      .whereILike("p.name", pattern)
+      .orWhereILike("p.part_number", pattern)
+      .orWhereILike("s.store_name", pattern)
+      .orWhereILike("u.name", pattern)
+      .orWhereILike("u.email", pattern));
+  }
+  if (sellerId) {
+    query.where("s.id", sellerId);
+  }
+  if (categoryId) {
+    query.where("p.category_id", categoryId);
+  }
+  if (condition) {
+    query.where("p.condition", condition.toLowerCase());
+  }
+  if (status) {
+    query.where("p.status", status.toLowerCase());
+  }
+
+  return listPage(query, page, limit);
+}
+
+export async function getAdminProduct(productId: number, connection: Knex = db) {
+  const product = await adminProductSummary(connection)
+    .where("p.id", productId)
+    .first(
+      "p.description",
+      "p.condition_notes",
+      "p.created_at",
+      "p.updated_at",
+    );
+  if (!product) {
+    throw new AppError(404, "Product not found");
+  }
+
+  const compatibilities = await connection("product_compatibilities as f")
+    .join("car_models as m", "m.id", "f.car_model_id")
+    .join("car_makes as b", "b.id", "m.make_id")
+    .where("f.product_id", productId)
+    .select(
+      "f.id",
+      "f.car_model_id",
+      "m.make_id as car_make_id",
+      "m.name as car_model",
+      "b.name as car_make",
+      "f.year_from",
+      "f.year_to",
+    )
+    .orderBy("f.id");
+
+  return { ...product, compatibilities };
+}
+
+export async function removeAdminProduct(productId: number) {
+  return db.transaction(async transaction => {
+    const product = await transaction("products")
+      .where({ id: productId })
+      .forUpdate()
+      .first("id");
+    if (!product) {
+      throw new AppError(404, "Product not found");
+    }
+
+    await transaction("products").where({ id: productId }).update({ status: "removed" });
+    return getAdminProduct(productId, transaction);
+  });
 }
 
 export async function listSellerProducts(
@@ -357,6 +458,7 @@ export async function updateProduct(
     throw new AppError(400, "Provide product changes or a replacement image");
   }
 
+  const { status, ...productPatch } = patch;
   const upload = buffer ? createImageUpload(await prepareImage(buffer)) : null;
   if (upload) {
     await mkdir(uploadDirectory, { recursive: true });
@@ -378,17 +480,23 @@ export async function updateProduct(
         .select("car_model_id", "year_from", "year_to");
       const currentCompatibilities = patch.compatibilities ?? savedCompatibilities;
       const conditionNotes = patch.condition === "NEW" && patch.condition_notes === undefined
+      const currentCompatibilities = productPatch.compatibilities === undefined
+        ? await transaction("product_compatibilities")
+          .where({ product_id: productId })
+          .select("car_model_id", "year_from", "year_to")
+        : productPatch.compatibilities;
+      const conditionNotes = productPatch.condition === "NEW" && productPatch.condition_notes === undefined
         ? null
-        : patch.condition_notes ?? existing.condition_notes;
+        : productPatch.condition_notes ?? existing.condition_notes;
       const input = validateProductInput({
-        name: patch.name ?? existing.name,
-        description: patch.description ?? existing.description,
-        category_id: patch.category_id ?? existing.category_id,
-        part_number: patch.part_number === undefined ? existing.part_number : patch.part_number,
-        condition: patch.condition ?? existing.condition.toUpperCase(),
+        name: productPatch.name ?? existing.name,
+        description: productPatch.description ?? existing.description,
+        category_id: productPatch.category_id ?? existing.category_id,
+        part_number: productPatch.part_number === undefined ? existing.part_number : productPatch.part_number,
+        condition: productPatch.condition ?? existing.condition.toUpperCase(),
         condition_notes: conditionNotes,
-        price: patch.price ?? String(existing.price),
-        stock: patch.stock ?? existing.stock,
+        price: productPatch.price ?? String(existing.price),
+        stock: productPatch.stock ?? existing.stock,
         compatibilities: currentCompatibilities,
       });
 
@@ -407,10 +515,11 @@ export async function updateProduct(
         .update({
           ...values,
           condition: condition.toLowerCase(),
+          ...(status ? { status: status.toLowerCase() } : {}),
           ...(upload ? { image_url: upload.imageUrl } : {}),
         });
 
-      if (patch.compatibilities !== undefined) {
+      if (productPatch.compatibilities !== undefined) {
         await transaction("product_compatibilities").where({ product_id: productId }).del();
         if (compatibilities.length > 0) {
           await transaction("product_compatibilities").insert(

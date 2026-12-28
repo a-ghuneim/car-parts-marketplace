@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, StatusBadge } from '@/components/ui';
 import ReferenceSelect from '@/components/ui/ReferenceSelect';
+import { api } from '@/lib/api';
 import { formatEnumLabel, money } from '@/lib/format';
-import ManagementList from './ManagementList';
+import ManagementList, { ConfirmAction } from './ManagementList';
 
 interface Product {
   id: number;
@@ -44,12 +45,26 @@ export default function SellerProducts() {
         { name: 'condition', label: 'Condition', options: ['NEW', 'USED'] },
         { name: 'status', label: 'Status', options: ['ACTIVE', 'ARCHIVED', 'REMOVED'] },
       ]}
-      actions={(product) => product.status === 'REMOVED' ? (
+      actions={(product, reload) => product.status === 'REMOVED' ? (
         <span>Read only</span>
       ) : (
-        <Button as={Link} to={`/dashboard/listings/${product.id}`} size="sm" variant="ghost">
-          Edit
-        </Button>
+        <>
+          <Button as={Link} to={`/dashboard/listings/${product.id}`} size="sm" variant="ghost">
+            Edit
+          </Button>
+          <ConfirmAction
+            label={product.status === 'ACTIVE' ? 'Archive' : 'Restore'}
+            subject={product.name}
+            onConfirm={async () => {
+              const data = new FormData();
+              data.set('data', JSON.stringify({
+                status: product.status === 'ACTIVE' ? 'ARCHIVED' : 'ACTIVE',
+              }));
+              await api.patch(`/products/${product.id}`, data);
+              reload();
+            }}
+          />
+        </>
       )}
       columns={[
         {

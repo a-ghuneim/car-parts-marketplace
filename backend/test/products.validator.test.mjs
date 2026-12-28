@@ -4,6 +4,7 @@ import {
   parseProductData,
   parseProductPatchData,
   validateProductInput,
+  publicProductFilters,
 } from "../dist/validators/products.validator.js";
 
 const usedListing = {
@@ -31,6 +32,15 @@ test("product edits accept an empty data object for image-only replacement", () 
 test("product edits reject fields that clients must not control", () => {
   assert.throws(
     () => parseProductPatchData('{"image_url":"/uploads/other.webp"}'),
+    error => error.statusCode === 400,
+  );
+});
+
+test("product edits accept archive and restore status but reject removal", () => {
+  assert.deepEqual(parseProductPatchData('{"status":"ARCHIVED"}'), { status: "ARCHIVED" });
+  assert.deepEqual(parseProductPatchData('{"status":"ACTIVE"}'), { status: "ACTIVE" });
+  assert.throws(
+    () => parseProductPatchData('{"status":"REMOVED"}'),
     error => error.statusCode === 400,
   );
 });
@@ -121,4 +131,19 @@ test("merged edits reject duplicate compatibility ranges", () => {
     () => validateProductInput({ ...usedListing, compatibilities: [corolla2014, corolla2014] }),
     error => error.statusCode === 400 && Boolean(error.details.compatibilities),
   );
+});
+test("public vehicle filters require a model for year and parse IDs and year", () => {
+  assert.equal(publicProductFilters.safeParse({ make_id: "1", year: "2018" }).success, false);
+
+  const result = publicProductFilters.safeParse({
+    make_id: "1",
+    model_id: "4",
+    year: "2018",
+  });
+  assert.equal(result.success, true);
+  if (result.success) {
+    assert.equal(result.data.make_id, 1);
+    assert.equal(result.data.model_id, 4);
+    assert.equal(result.data.year, 2018);
+  }
 });
