@@ -63,17 +63,22 @@ export default function NutRail({ containerRef, orientation = 'horizontal' }: Nu
     };
     const settle = () => toActive();
     const resize = new ResizeObserver(() => toActive(true));
-    const expanded = new MutationObserver(settle);
+    const navigationChanges = new MutationObserver(settle);
 
     resize.observe(container);
-    expanded.observe(container, { subtree: true, attributeFilter: ['aria-expanded'] });
+    // Account links appear after the session loads, even when the page URL stays the same.
+    navigationChanges.observe(container, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ['aria-current', 'aria-expanded'],
+    });
     container.addEventListener('pointerover', follow);
     container.addEventListener('focusin', follow);
     container.addEventListener('pointerleave', settle);
     container.addEventListener('focusout', settle);
     return () => {
       resize.disconnect();
-      expanded.disconnect();
+      navigationChanges.disconnect();
       container.removeEventListener('pointerover', follow);
       container.removeEventListener('focusin', follow);
       container.removeEventListener('pointerleave', settle);
