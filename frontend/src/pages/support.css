@@ -1,0 +1,12 @@
+.support-page { max-width: 62rem; }
+.support-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--space-4);
+}
+.support-card { align-content: start; }
+.support-card h2 { font-size: var(--text-xl); }
+.support-card > a, .support-card .row a { color: var(--ink); font-weight: 650; }
+.support-team { display: grid; gap: var(--space-3); }
+.support-team li { display: grid; gap: var(--space-2); }
+.support-team span { color: var(--steel); }
