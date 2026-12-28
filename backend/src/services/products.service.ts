@@ -16,11 +16,10 @@ import type {
 import { compatibilityKey, validateProductInput } from "../validators/products.validator.js";
 import { listPage } from "./pagination.service.js";
 
-function productSummary(connection: Knex, sellerId: number) {
+function productSummary(connection: Knex) {
   return connection("products as p")
     .join("categories as c", "c.id", "p.category_id")
     .join("seller_profiles as s", "s.id", "p.seller_id")
-    .where("p.seller_id", sellerId)
     .select(
       "p.id",
       "p.name",
@@ -35,47 +34,34 @@ function productSummary(connection: Knex, sellerId: number) {
 }
 
 function publicProductSummary(connection: Knex) {
-  return connection("products as p")
-    .join("categories as c", "c.id", "p.category_id")
-    .join("seller_profiles as s", "s.id", "p.seller_id")
-    .join("users as u", "u.id", "s.user_id")
+  return productSummaryWithSellerAccount(connection)
     .where({
       "p.status": "active",
       "u.status": "active",
       "u.role": "seller",
       "s.approval_status": "approved",
       "c.is_active": true,
-    })
-    .select(
-      "p.id",
-      "p.name",
-      "p.part_number",
-      "p.price",
-      "p.stock",
-      "p.image_url",
-      connection.raw("upper(p.condition) as condition"),
-      connection.raw("'ACTIVE' as status"),
-      connection.raw("json_build_object('id', c.id, 'name', c.name) as category"),
-      connection.raw("json_build_object('id', s.id, 'store_name', s.store_name, 'location', s.location) as seller"),
-    );
+    });
 }
 
-function adminProductSummary(connection: Knex) {
-  return connection("products as p")
-    .join("categories as c", "c.id", "p.category_id")
-    .join("seller_profiles as s", "s.id", "p.seller_id")
-    .join("users as u", "u.id", "s.user_id")
+function productSummaryWithSellerAccount(connection: Knex) {
+  return productSummary(connection).join("users as u", "u.id", "s.user_id");
+}
+
+function productCompatibilityRows(connection: Knex, productId: number) {
+  return connection("product_compatibilities as f")
+    .join("car_models as m", "m.id", "f.car_model_id")
+    .join("car_makes as b", "b.id", "m.make_id")
+    .where("f.product_id", productId)
     .select(
-      "p.id",
-      "p.name",
-      "p.part_number",
-      "p.price",
-      "p.stock",
-      "p.image_url",
-      connection.raw("upper(p.condition) as condition, upper(p.status) as status"),
-      connection.raw("json_build_object('id', c.id, 'name', c.name) as category"),
-      connection.raw("json_build_object('id', s.id, 'store_name', s.store_name, 'location', s.location) as seller"),
-    );
+      "f.id",
+      "f.car_model_id",
+      "m.name as car_model",
+      "b.name as car_make",
+      "f.year_from",
+      "f.year_to",
+    )
+    .orderBy("f.id");
 }
 
 export async function listPublicProducts({
@@ -171,23 +157,8 @@ export async function getPublicProduct(productId: number) {
     throw new AppError(404, "Product not found");
   }
 
-  const compatibilities = await db("product_compatibilities as f")
-    .join("car_models as m", "m.id", "f.car_model_id")
-    .join("car_makes as b", "b.id", "m.make_id")
-    .where({
-      "f.product_id": productId,
-      "m.is_active": true,
-      "b.is_active": true,
-    })
-    .select(
-      "f.id",
-      "f.car_model_id",
-      "m.name as car_model",
-      "b.name as car_make",
-      "f.year_from",
-      "f.year_to",
-    )
-    .orderBy("f.id");
+  const compatibilities = await productCompatibilityRows(db, productId)
+    .where({ "m.is_active": true, "b.is_active": true });
 
   return { ...product, compatibilities };
 }
@@ -201,7 +172,7 @@ export async function listAdminProducts({
   page,
   limit,
 }: AdminProductFilters) {
-  const query = adminProductSummary(db).orderBy("p.id", "desc");
+  const query = productSummaryWithSellerAccount(db).orderBy("p.id", "desc");
 
   if (search) {
     const pattern = `%${search}%`;
@@ -229,7 +200,7 @@ export async function listAdminProducts({
 }
 
 export async function getAdminProduct(productId: number, connection: Knex = db) {
-  const product = await adminProductSummary(connection)
+  const product = await productSummaryWithSellerAccount(connection)
     .where("p.id", productId)
     .first(
       "p.description",
@@ -241,20 +212,8 @@ export async function getAdminProduct(productId: number, connection: Knex = db) 
     throw new AppError(404, "Product not found");
   }
 
-  const compatibilities = await connection("product_compatibilities as f")
-    .join("car_models as m", "m.id", "f.car_model_id")
-    .join("car_makes as b", "b.id", "m.make_id")
-    .where("f.product_id", productId)
-    .select(
-      "f.id",
-      "f.car_model_id",
-      "m.make_id as car_make_id",
-      "m.name as car_model",
-      "b.name as car_make",
-      "f.year_from",
-      "f.year_to",
-    )
-    .orderBy("f.id");
+  const compatibilities = await productCompatibilityRows(connection, productId)
+    .select("m.make_id as car_make_id");
 
   return { ...product, compatibilities };
 }
@@ -278,7 +237,9 @@ export async function listSellerProducts(
   sellerId: number,
   { search, category_id: categoryId, condition, status, page, limit }: ProductFilters,
 ) {
-  const query = productSummary(db, sellerId).orderBy("p.id", "desc");
+  const query = productSummary(db)
+    .where("p.seller_id", sellerId)
+    .orderBy("p.id", "desc");
 
   if (search) {
     const pattern = `%${search}%`;
@@ -298,28 +259,18 @@ export async function listSellerProducts(
 }
 
 export async function getProduct(sellerId: number, productId: number, connection = db) {
-  const product = await productSummary(connection, sellerId)
-    .where("p.id", productId)
+  const product = await productSummary(connection)
+    .where({ "p.id": productId, "p.seller_id": sellerId })
     .first("p.description", "p.condition_notes", "p.created_at", "p.updated_at");
   if (!product) {
     throw new AppError(404, "Product not found");
   }
 
-  const compatibilities = await connection("product_compatibilities as f")
-    .join("car_models as m", "m.id", "f.car_model_id")
-    .join("car_makes as b", "b.id", "m.make_id")
-    .where("f.product_id", productId)
+  const compatibilities = await productCompatibilityRows(connection, productId)
     .select(
-      "f.id",
-      "f.car_model_id",
       "m.make_id as car_make_id",
-      "m.name as car_model",
-      "b.name as car_make",
-      "f.year_from",
-      "f.year_to",
       connection.raw("(m.is_active AND b.is_active) as is_active"),
-    )
-    .orderBy("f.id");
+    );
 
   return { ...product, compatibilities };
 }
@@ -404,12 +355,29 @@ function generatedImagePath(imageUrl: string) {
 async function removeReplacedImage(imageUrl: string) {
   const oldImagePath = generatedImagePath(imageUrl);
   if (oldImagePath) {
-    try {
-      await rm(oldImagePath, { force: true });
-    } catch (error) {
-      console.error("Unable to remove replaced product image", error);
-    }
+    await removeImageFile(oldImagePath, "Unable to remove replaced product image");
   }
+}
+
+async function removeImageFile(filePath: string, errorMessage: string) {
+  try {
+    await rm(filePath, { force: true });
+  } catch (error) {
+    console.error(errorMessage, error);
+  }
+}
+
+async function insertProductCompatibilities(
+  transaction: Knex.Transaction,
+  productId: number,
+  compatibilities: ProductInput["compatibilities"],
+) {
+  if (compatibilities.length === 0) {
+    return;
+  }
+
+  const rows = compatibilities.map(vehicle => ({ ...vehicle, product_id: productId }));
+  await transaction("product_compatibilities").insert(rows);
 }
 
 export async function createProduct(sellerId: number, input: ProductInput, buffer: Buffer) {
@@ -430,20 +398,13 @@ export async function createProduct(sellerId: number, input: ProductInput, buffe
         })
         .returning("id");
 
-      if (compatibilities.length > 0) {
-        const vehicleRows = compatibilities.map(vehicle => ({ ...vehicle, product_id: productId }));
-        await transaction("product_compatibilities").insert(vehicleRows);
-      }
+      await insertProductCompatibilities(transaction, productId, compatibilities);
 
       await writeFile(upload.filePath, upload.image, { flag: "wx" });
       return getProduct(seller.id, productId, transaction);
     });
   } catch (error) {
-    try {
-      await rm(upload.filePath, { force: true });
-    } catch (cleanupError) {
-      console.error("Unable to clean up failed product image upload", cleanupError);
-    }
+    await removeImageFile(upload.filePath, "Unable to clean up failed product image upload");
     throw error;
   }
 }
@@ -516,11 +477,7 @@ export async function updateProduct(
 
       if (productPatch.compatibilities !== undefined) {
         await transaction("product_compatibilities").where({ product_id: productId }).del();
-        if (compatibilities.length > 0) {
-          await transaction("product_compatibilities").insert(
-            compatibilities.map(vehicle => ({ ...vehicle, product_id: productId })),
-          );
-        }
+        await insertProductCompatibilities(transaction, productId, compatibilities);
       }
 
       if (upload) {
@@ -535,11 +492,7 @@ export async function updateProduct(
     return product;
   } catch (error) {
     if (upload) {
-      try {
-        await rm(upload.filePath, { force: true });
-      } catch (cleanupError) {
-        console.error("Unable to clean up failed product image upload", cleanupError);
-      }
+      await removeImageFile(upload.filePath, "Unable to clean up failed product image upload");
     }
     throw error;
   }

@@ -219,9 +219,8 @@ async function insertOrder(
     linesBySeller.set(line.product.seller_id, sellerLines);
   }
 
-  const sellerIds = [...linesBySeller.keys()].sort((a, b) => a - b);
-  for (const sellerId of sellerIds) {
-    const sellerLines = linesBySeller.get(sellerId) ?? [];
+  const sellerGroups = [...linesBySeller.entries()].sort(([firstId], [secondId]) => firstId - secondId);
+  for (const [sellerId, sellerLines] of sellerGroups) {
     const subtotalCents = sellerLines.reduce((sum, line) => sum + line.lineCents, 0n);
     const [{ id: sellerOrderId }] = await transaction("seller_orders")
       .insert({ order_id: orderId, seller_id: sellerId, subtotal: formatCents(subtotalCents), status: "pending" })
@@ -275,6 +274,23 @@ export async function placeOrder(customerId: number, input: CreateOrderInput) {
   });
 }
 
+interface SellerOrderRow {
+  id: number;
+  seller_id: number;
+  store_name: string;
+  subtotal: string;
+  status: string;
+}
+
+function formatSellerOrder(sellerOrder: SellerOrderRow) {
+  return {
+    id: sellerOrder.id,
+    seller: { id: sellerOrder.seller_id, store_name: sellerOrder.store_name },
+    subtotal: sellerOrder.subtotal,
+    status: sellerOrder.status.toUpperCase(),
+  };
+}
+
 /** The customer's view of one of their orders, grouped by seller. */
 export async function getCustomerOrder(customerId: number, orderId: number, connection: Knex = db) {
   const order = await connection("orders")
@@ -316,10 +332,7 @@ export async function getCustomerOrder(customerId: number, orderId: number, conn
     payable_amount: payableAmount(sellerOrders),
     created_at: order.created_at,
     seller_orders: sellerOrders.map(sellerOrder => ({
-      id: sellerOrder.id,
-      seller: { id: sellerOrder.seller_id, store_name: sellerOrder.store_name },
-      subtotal: sellerOrder.subtotal,
-      status: sellerOrder.status.toUpperCase(),
+      ...formatSellerOrder(sellerOrder),
       items: items
         .filter(item => item.seller_order_id === sellerOrder.id)
         .map(item => ({
@@ -380,10 +393,7 @@ export async function listCustomerOrders(customerId: number, { page, limit }: Pa
         payable_amount: payableAmount(orderSellerOrders),
         payment_method: formatPaymentMethod(order.payment_method),
         seller_orders: orderSellerOrders.map(sellerOrder => ({
-          id: sellerOrder.id,
-          seller: { id: sellerOrder.seller_id, store_name: sellerOrder.store_name },
-          subtotal: sellerOrder.subtotal,
-          status: sellerOrder.status.toUpperCase(),
+          ...formatSellerOrder(sellerOrder),
           // PostgreSQL returns SUM as a bigint string; the units in one seller order fit in a number.
           item_count: Number(sellerOrder.item_count),
         })),

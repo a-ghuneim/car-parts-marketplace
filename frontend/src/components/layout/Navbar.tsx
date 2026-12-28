@@ -2,7 +2,7 @@ import { AnimatePresence, m, useMotionValueEvent, useScroll } from 'motion/react
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Button, Icon } from '@/components/ui';
-import { mainNav } from '@/config/navigation';
+import { accountNav, mainNav } from '@/config/navigation';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useModalFocus } from '@/hooks/useModalFocus';
 import { cx } from '@/lib/cx';
@@ -28,6 +28,9 @@ export default function Navbar({ cartCount = 0 }: NavbarProps) {
   const { state } = useSession();
   const user = state.data?.user;
   const dashboard = dashboardPath(state.data);
+  const accountLinks = user
+    ? accountNav.filter((link) => !link.customerOnly || user.role === 'CUSTOMER')
+    : [];
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [tuckedAway, setTuckedAway] = useState(false);
@@ -111,8 +114,9 @@ export default function Navbar({ cartCount = 0 }: NavbarProps) {
                   <Icon name="user" size={18} /> {user.name}
                 </Link>
               )}
-              {user.role === 'CUSTOMER' && <Link to="/orders">My orders</Link>}
-              <Link to="/profile">Profile</Link>
+              {accountLinks.map((link) => (
+                <NavLink key={link.to} to={link.to} className="navbar__link" data-rail>{link.label}</NavLink>
+              ))}
               <LogoutButton variant="dark" size="sm" />
             </>
           ) : (
@@ -143,7 +147,9 @@ export default function Navbar({ cartCount = 0 }: NavbarProps) {
       </div>
 
       <AnimatePresence>{categoriesOpen && <CategoryMenu key="categories" />}</AnimatePresence>
-      <AnimatePresence>{showMenu && <MobileMenu key="menu" onNavigate={closeMenu} />}</AnimatePresence>
+      <AnimatePresence>
+        {showMenu && <MobileMenu key="menu" accountLinks={accountLinks} onNavigate={closeMenu} />}
+      </AnimatePresence>
     </m.header>
   );
 }

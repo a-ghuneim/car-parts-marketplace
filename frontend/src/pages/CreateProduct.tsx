@@ -4,8 +4,9 @@ import { Button, DataState, Input, Select, Skeleton, Textarea } from '@/componen
 import ReferenceSelect from '@/components/ui/ReferenceSelect';
 import { useAsync } from '@/hooks/useAsync';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, productImageUrl } from '@/lib/api';
 import { money } from '@/lib/format';
+import VehicleCompatibility, { type SavedCompatibility } from './seller/VehicleCompatibility';
 import './create-product.css';
 
 const maxPhotoBytes = 5 * 1024 * 1024;
@@ -26,95 +27,10 @@ interface ProductDetails {
   compatibilities: SavedCompatibility[];
 }
 
-interface SavedCompatibility {
-  car_model_id: number;
-  car_make_id: number;
-  car_make: string;
-  car_model: string;
-  year_from: number;
-  year_to: number;
-  /** False when an admin has archived the model or its manufacturer since it was saved */
-  is_active: boolean;
-}
-
 interface CompatibilityInput {
   car_model_id: number;
   year_from: number;
   year_to: number;
-}
-
-interface VehicleCompatibilityProps {
-  position: number;
-  onRemove: () => void;
-  initialValue?: SavedCompatibility;
-}
-
-function VehicleCompatibility({ position, onRemove, initialValue }: VehicleCompatibilityProps) {
-  if (initialValue && !initialValue.is_active) {
-    return <ArchivedVehicle position={position} onRemove={onRemove} vehicle={initialValue} />;
-  }
-  return <EditableVehicle position={position} onRemove={onRemove} initialValue={initialValue} />;
-}
-
-function ArchivedVehicle({ position, onRemove, vehicle }: VehicleCompatibilityProps & { vehicle: SavedCompatibility }) {
-  return (
-    <fieldset className="compatibility-fieldset">
-      <legend>Vehicle {position}</legend>
-      <p>
-        <strong>{vehicle.car_make} {vehicle.car_model}</strong>, {vehicle.year_from}–{vehicle.year_to}
-      </p>
-      <p className="compatibility-fieldset__note">
-        This vehicle is no longer offered in the catalog. You can keep this saved range or remove it.
-      </p>
-      {/* An archived vehicle cannot be chosen in the selects, so submit the saved values unchanged. */}
-      <input type="hidden" name="model" value={vehicle.car_model_id} />
-      <input type="hidden" name="from" value={vehicle.year_from} />
-      <input type="hidden" name="to" value={vehicle.year_to} />
-      <div className="row">
-        <Button size="sm" variant="ghost" onClick={onRemove}>Remove vehicle {position}</Button>
-      </div>
-    </fieldset>
-  );
-}
-
-function EditableVehicle({ position, onRemove, initialValue }: VehicleCompatibilityProps) {
-  const [makeId, setMakeId] = useState(initialValue ? String(initialValue.car_make_id) : '');
-  const [modelId, setModelId] = useState(initialValue ? String(initialValue.car_model_id) : '');
-  const modelsPath = makeId ? `/car-makes/${makeId}/models` : '';
-  const latestYear = new Date().getFullYear() + 1;
-
-  return (
-    <fieldset className="compatibility-fieldset">
-      <legend>Vehicle {position}</legend>
-      <div className="form-grid">
-        <ReferenceSelect
-          label="Make"
-          path="/car-makes"
-          name="make"
-          value={makeId}
-          onChange={(value) => {
-            setMakeId(value);
-            setModelId('');
-          }}
-          required
-        />
-        <ReferenceSelect
-          key={makeId}
-          label="Model"
-          name="model"
-          path={modelsPath}
-          value={modelId}
-          onChange={setModelId}
-          required
-        />
-        <Input label="Year from" type="number" name="from" min={1900} max={latestYear} defaultValue={initialValue?.year_from} required />
-        <Input label="Year to" type="number" name="to" min={1900} max={latestYear} defaultValue={initialValue?.year_to} required />
-        <div className="form-grid__wide row">
-          <Button size="sm" variant="ghost" onClick={onRemove}>Remove vehicle {position}</Button>
-        </div>
-      </div>
-    </fieldset>
-  );
 }
 
 /** Returns a message for the first invalid vehicle row, or an empty string when all rows are valid. */
@@ -177,13 +93,11 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
   const nextVehicleRowId = useRef(product?.compatibilities.length ?? 0);
   const [photo, setPhoto] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState('');
-  const [message, setMessage] = useState('');
-  const [messageRole, setMessageRole] = useState<'status' | 'alert'>('alert');
+  const [notice, setNotice] = useState<{ text: string; role: 'status' | 'alert' } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isSaving, setIsSaving] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
-  const apiOrigin = new URL(import.meta.env.VITE_API_URL ?? '/api', window.location.origin).origin;
-  const currentImageUrl = product ? new URL(product.image_url, apiOrigin).href : '';
+  const currentImageUrl = product ? productImageUrl(product.image_url) : '';
 
   useEffect(() => {
     // Release the browser's temporary URL when the preview changes or the page closes.
@@ -195,25 +109,26 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
   }, [previewUrl]);
 
   function choosePhoto(file: File | null) {
+    let photoError = '';
     if (file && !allowedPhotoTypes.has(file.type)) {
+      photoError = 'Choose a JPEG, PNG or WebP photograph.';
+    } else if (file && file.size > maxPhotoBytes) {
+      photoError = 'Choose a photograph no larger than 5 MB.';
+    }
+
+    if (photoError) {
       setPhoto(null);
       setPreviewUrl('');
-      setMessage('Choose a JPEG, PNG or WebP photograph.');
-      setMessageRole('alert');
-      if (photoInput.current) photoInput.current.value = '';
+      setNotice({ text: photoError, role: 'alert' });
+      if (photoInput.current) {
+        photoInput.current.value = '';
+      }
       return;
     }
-    if (file && file.size > maxPhotoBytes) {
-      setPhoto(null);
-      setPreviewUrl('');
-      setMessage('Choose a photograph no larger than 5 MB.');
-      setMessageRole('alert');
-      if (photoInput.current) photoInput.current.value = '';
-      return;
-    }
+
     setPhoto(file);
     setPreviewUrl(file ? URL.createObjectURL(file) : '');
-    setMessage('');
+    setNotice(null);
   }
 
   function clearFieldError(field: string) {
@@ -225,7 +140,7 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
       delete nextErrors[field];
       return nextErrors;
     });
-    setMessage('');
+    setNotice(null);
   }
 
   function addVehicleRow() {
@@ -245,13 +160,11 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
     const form = event.currentTarget;
 
     if (!isEditing && !photo) {
-      setMessage('Choose a JPEG, PNG or WebP photograph no larger than 5 MB.');
-      setMessageRole('alert');
+      setNotice({ text: 'Choose a JPEG, PNG or WebP photograph no larger than 5 MB.', role: 'alert' });
       return;
     }
-    if (isUsed && (!product || product.condition !== 'USED') && !photo) {
-      setMessage('Upload a photograph when listing a part as used.');
-      setMessageRole('alert');
+    if (isUsed && product?.condition !== 'USED' && !photo) {
+      setNotice({ text: 'Upload a photograph when listing a part as used.', role: 'alert' });
       return;
     }
 
@@ -268,8 +181,7 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
     }));
     const compatibilityError = findCompatibilityError(compatibilities);
     if (compatibilityError) {
-      setMessage(compatibilityError);
-      setMessageRole('alert');
+      setNotice({ text: compatibilityError, role: 'alert' });
       return;
     }
 
@@ -292,12 +204,11 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
 
     setIsSaving(true);
     setFieldErrors({});
-    setMessage('');
+    setNotice(null);
     try {
       if (product) {
         await api.patch(`/products/${product.id}`, upload);
-        setMessage('Product updated.');
-        setMessageRole('status');
+        setNotice({ text: 'Product updated.', role: 'status' });
       } else {
         await api.post('/products', upload);
         form.reset();
@@ -305,16 +216,15 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
         choosePhoto(null);
         setIsUsed(false);
         setVehicleRowIds([]);
-        setMessage('Product created.');
-        setMessageRole('status');
+        setNotice({ text: 'Product created.', role: 'status' });
       }
     } catch (error) {
       if (error instanceof ApiError) {
         setFieldErrors(error.fields);
       }
       const fallbackMessage = isEditing ? 'Product update failed.' : 'Product creation failed.';
-      setMessage(error instanceof Error ? error.message : fallbackMessage);
-      setMessageRole('alert');
+      const errorMessage = error instanceof Error ? error.message : fallbackMessage;
+      setNotice({ text: errorMessage, role: 'alert' });
     } finally {
       setIsSaving(false);
     }
@@ -322,6 +232,13 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
 
   if (product?.status === 'REMOVED') {
     return <p role="alert">This listing was removed and cannot be edited.</p>;
+  }
+
+  let photoLabel = 'Product photograph';
+  if (isEditing) {
+    photoLabel = 'Replace product photograph (optional)';
+  } else if (isUsed) {
+    photoLabel = 'Photograph of this used part';
   }
 
   return (
@@ -427,7 +344,7 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
           <Input
             className="form-grid__wide"
             ref={photoInput}
-            label={isEditing ? 'Replace product photograph (optional)' : isUsed ? 'Photograph of this used part' : 'Product photograph'}
+            label={photoLabel}
             type="file"
             accept="image/jpeg,image/png,image/webp"
             required={!isEditing}
@@ -478,7 +395,7 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
 
         <div className="product-form__footer row">
           <Button type="submit" loading={isSaving}>{isEditing ? 'Save changes' : 'Create product'}</Button>
-          {message && <p className="form-message" role={messageRole}>{message}</p>}
+          {notice && <p className="form-message" role={notice.role}>{notice.text}</p>}
         </div>
       </div>
     </form>

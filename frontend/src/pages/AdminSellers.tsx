@@ -1,6 +1,6 @@
-import { StatusBadge } from '@/components/ui';
+import { ConfirmAction, StatusBadge } from '@/components/ui';
 import { api } from '@/lib/api';
-import ManagementList, { ConfirmAction } from './ManagementList';
+import ManagementList from './ManagementList';
 
 interface SellerApplication {
   id: number;

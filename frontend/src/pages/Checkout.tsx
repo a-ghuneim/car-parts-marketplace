@@ -2,15 +2,16 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Link } from 'react-router-dom';
 import CustomerOnly from '@/components/orders/CustomerOnly';
 import OrderDetails from '@/components/orders/OrderDetails';
-import { Button, Input, Skeleton, Textarea } from '@/components/ui';
+import { Button, Input, Textarea } from '@/components/ui';
 import { useSession } from '@/context/Session';
 import { useCart, type CartLine } from '@/context/useCart';
 import { useCartReview } from '@/hooks/useCartReview';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { api, ApiError } from '@/lib/api';
-import { centsToMoney, type CartReview } from '@/lib/cartReview';
 import { money } from '@/lib/format';
 import type { CustomerOrderDetail } from '@/lib/orders';
+import CheckoutConflictNotice, { readConflict, type CheckoutConflict, type PriceChange } from './checkout/CheckoutConflictNotice';
+import OrderSummary from './checkout/OrderSummary';
 import './checkout.css';
 
 interface DeliveryDetails {
@@ -25,19 +26,6 @@ interface OrderItemRequest {
   quantity: number;
   expected_unit_price: string;
 }
-
-interface PriceChange {
-  product_id: number;
-  quantity: number;
-  expected_unit_price: string | null;
-  current_unit_price: string;
-}
-
-/** What the last 409 from POST /orders asked the customer to review */
-type CheckoutConflict =
-  | { kind: 'price'; items: PriceChange[]; totalAmount: string }
-  | { kind: 'stock'; items: { product_id: number; requested_quantity: number; available_stock: number }[] }
-  | { kind: 'unavailable'; items: { product_id: number; reason: string }[] };
 
 const fieldLimits = { recipient_name: 100, recipient_phone: 20, shipping_address: 2000, notes: 2000 };
 
@@ -74,27 +62,6 @@ function validateDeliveryDetails(details: DeliveryDetails) {
     errors.notes = `Use at most ${fieldLimits.notes} characters.`;
   }
   return errors;
-}
-
-/** Reads a 409 from POST /orders into something the page can show, or null for any other error. */
-function readConflict(error: unknown): CheckoutConflict | null {
-  if (!(error instanceof ApiError) || error.status !== 409) {
-    return null;
-  }
-  const details = error.details as { items?: unknown[]; total_amount?: string } | undefined;
-  if (!details || !Array.isArray(details.items)) {
-    return null;
-  }
-  if (error.code === 'PRICE_CHANGED') {
-    return { kind: 'price', items: details.items as PriceChange[], totalAmount: details.total_amount ?? '' };
-  }
-  if (error.code === 'INSUFFICIENT_STOCK') {
-    return { kind: 'stock', items: details.items as { product_id: number; requested_quantity: number; available_stock: number }[] };
-  }
-  if (error.code === 'PRODUCT_UNAVAILABLE') {
-    return { kind: 'unavailable', items: details.items as { product_id: number; reason: string }[] };
-  }
-  return null;
 }
 
 export default function Checkout() {
@@ -171,11 +138,11 @@ function CheckoutForm({ lines, defaultName, defaultPhone, onOrderPlaced }: Check
   const isReviewComplete = review.uncheckedCount === 0;
   const canPlaceOrder = isReviewComplete
     && review.attentionCount === 0
-    && review.priceChangeCount === 0
+    && review.changedPriceLines.length === 0
     && review.itemCount > 0;
 
   function productName(productId: number) {
-    const reviewedLine = review.groups.flatMap((group) => group.lines).find((line) => line.product.id === productId);
+    const reviewedLine = review.reviewedLines.find((line) => line.product.id === productId);
     return reviewedLine?.product.name ?? `Listing #${productId}`;
   }
 
@@ -275,10 +242,8 @@ function CheckoutForm({ lines, defaultName, defaultPhone, onOrderPlaced }: Check
 
   function acceptCartPriceChanges() {
     try {
-      for (const reviewedLine of review.groups.flatMap((group) => group.lines)) {
-        if (reviewedLine.previousPrice) {
-          cart.acceptPrice(reviewedLine.product.id, reviewedLine.product.price);
-        }
+      for (const { product } of review.changedPriceLines) {
+        cart.acceptPrice(product.id, product.price);
       }
     } catch {
       setFormMessage('The new prices could not be saved in your cart. Try again.');
@@ -331,7 +296,7 @@ function CheckoutForm({ lines, defaultName, defaultPhone, onOrderPlaced }: Check
         </div>
 
         {conflict && (
-          <ConflictNotice
+          <CheckoutConflictNotice
             conflict={conflict}
             productName={productName}
             isSubmitting={isSubmitting}
@@ -345,7 +310,7 @@ function CheckoutForm({ lines, defaultName, defaultPhone, onOrderPlaced }: Check
         </Button>
         {!canPlaceOrder && isReviewComplete && (
           <p className="checkout-hint">
-            {review.priceChangeCount > 0 ? 'Accept the new prices in the summary to place your order. ' : ''}
+            {review.changedPriceLines.length > 0 && 'Accept the new prices in the summary to place your order. '}
             {review.attentionCount > 0 ? <>Some items need changes. <Link to="/cart">Review your cart</Link>.</> : null}
           </p>
         )}
@@ -353,124 +318,6 @@ function CheckoutForm({ lines, defaultName, defaultPhone, onOrderPlaced }: Check
 
       <OrderSummary review={review} onAcceptPrices={acceptCartPriceChanges} />
     </div>
-  );
-}
-
-interface ConflictNoticeProps {
-  conflict: CheckoutConflict;
-  productName: (productId: number) => string;
-  isSubmitting: boolean;
-  onConfirmPrices: (changes: PriceChange[]) => void;
-}
-
-function ConflictNotice({ conflict, productName, isSubmitting, onConfirmPrices }: ConflictNoticeProps) {
-  if (conflict.kind === 'price') {
-    const changedItems = conflict.items.filter((item) => item.expected_unit_price !== item.current_unit_price);
-    return (
-      <div className="checkout-conflict" role="alert">
-        <h3>Prices changed</h3>
-        <p>Your order was not placed. These prices changed since you opened checkout:</p>
-        <ul>
-          {changedItems.map((item) => (
-            <li key={item.product_id}>
-              {productName(item.product_id)}: {item.expected_unit_price ? money(Number(item.expected_unit_price)) : 'price not shown'} → <strong>{money(Number(item.current_unit_price))}</strong>
-            </li>
-          ))}
-        </ul>
-        <p>New total: <strong>{money(Number(conflict.totalAmount))}</strong></p>
-        <Button loading={isSubmitting} onClick={() => onConfirmPrices(conflict.items)}>
-          Confirm new prices and place order
-        </Button>
-      </div>
-    );
-  }
-
-  if (conflict.kind === 'stock') {
-    return (
-      <div className="checkout-conflict checkout-conflict--problem" role="alert">
-        <h3>Not enough stock</h3>
-        <p>Your order was not placed. Someone may have bought these parts a moment ago:</p>
-        <ul>
-          {conflict.items.map((item) => (
-            <li key={item.product_id}>
-              {productName(item.product_id)}: you asked for {item.requested_quantity}, {item.available_stock} available
-            </li>
-          ))}
-        </ul>
-        <p><Link to="/cart">Change the quantities in your cart</Link>, then come back to check out.</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="checkout-conflict checkout-conflict--problem" role="alert">
-      <h3>Some items are no longer available</h3>
-      <p>Your order was not placed. These listings can no longer be bought:</p>
-      <ul>
-        {conflict.items.map((item) => <li key={item.product_id}>{productName(item.product_id)}</li>)}
-      </ul>
-      <p><Link to="/cart">Remove them from your cart</Link>, then come back to check out.</p>
-    </div>
-  );
-}
-
-function OrderSummary({ review, onAcceptPrices }: { review: CartReview; onAcceptPrices: () => void }) {
-  return (
-    <aside className="panel checkout-summary stack" aria-labelledby="checkout-summary-title">
-      <h2 id="checkout-summary-title">Your order</h2>
-      {review.uncheckedCount > 0 && (
-        <div role="status" aria-label="Checking current prices and stock" className="stack">
-          <Skeleton height={64} />
-          <Skeleton height={64} />
-        </div>
-      )}
-
-      {review.groups.map((group) => (
-        <section key={group.seller.id} className="checkout-seller">
-          <h3>{group.seller.store_name}</h3>
-          <ul>
-            {group.lines.map((reviewedLine) => (
-              <li key={reviewedLine.product.id} className={reviewedLine.problem ? 'has-problem' : undefined}>
-                <span className="checkout-seller__name">
-                  {reviewedLine.line.quantity} × {reviewedLine.product.name}
-                  {reviewedLine.problem && <small>{reviewedLine.problem}</small>}
-                  {reviewedLine.previousPrice && (
-                    <small>Was {money(Number(reviewedLine.previousPrice))}, now {money(Number(reviewedLine.product.price))}</small>
-                  )}
-                </span>
-                <span>{reviewedLine.problem ? '—' : centsToMoney(reviewedLine.lineCents)}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="checkout-seller__subtotal">
-            Subtotal <strong>{centsToMoney(group.subtotalCents)}</strong>
-          </p>
-        </section>
-      ))}
-
-      {review.unavailableLines.length + review.failedLines.length > 0 && (
-        <p className="checkout-notice checkout-notice--problem">
-          {review.unavailableLines.length + review.failedLines.length} item(s) could not be checked or are no longer
-          available. <Link to="/cart">Review your cart</Link>.
-        </p>
-      )}
-      {review.priceChangeCount > 0 && (
-        <div className="checkout-notice">
-          <p>Some prices changed since you added these parts.</p>
-          <Button size="sm" variant="secondary" onClick={onAcceptPrices}>Accept the new prices</Button>
-        </div>
-      )}
-
-      <dl className="checkout-total">
-        <div>
-          <dt>Estimated total ({review.itemCount} {review.itemCount === 1 ? 'item' : 'items'})</dt>
-          <dd>{centsToMoney(review.totalCents)}</dd>
-        </div>
-      </dl>
-      <p className="checkout-hint">
-        The server checks prices and stock again when you place the order. The total on your confirmation is the amount you pay.
-      </p>
-    </aside>
   );
 }
 

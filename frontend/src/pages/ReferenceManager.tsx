@@ -1,8 +1,8 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Button, Input, StatusBadge, Textarea, type Column } from '@/components/ui';
+import { Button, ConfirmAction, Input, StatusBadge, Textarea, type Column } from '@/components/ui';
 import ReferenceSelect from '@/components/ui/ReferenceSelect';
 import { api } from '@/lib/api';
-import ManagementList, { ConfirmAction } from './ManagementList';
+import ManagementList from './ManagementList';
 
 interface ReferenceEntry {
   id: number;
@@ -94,9 +94,9 @@ export default function ReferenceManager({
   return (
     <div className="stack stack--lg">
       <ManagementList<ReferenceEntry>
+        key={listVersion}
         title={title}
         path={path}
-        version={listVersion}
         extraParams={manufacturerFilter}
         extraFilters={managesModels ? (resetFilters) => (
           <ReferenceSelect

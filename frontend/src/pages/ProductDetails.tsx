@@ -4,7 +4,7 @@ import AddToCartButton from '@/components/products/AddToCartButton';
 import { Button, DataState, Skeleton, StockBadge } from '@/components/ui';
 import { useAsync } from '@/hooks/useAsync';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { api } from '@/lib/api';
+import { api, productImageUrl } from '@/lib/api';
 import { formatEnumLabel, money } from '@/lib/format';
 import './product-details.css';
 
@@ -37,7 +37,6 @@ export default function ProductDetails() {
   }, [id]);
   const product = useAsync(loadProduct);
   usePageTitle(product.status === 'success' ? product.data.name : 'Product details');
-  const apiOrigin = new URL(import.meta.env.VITE_API_URL ?? '/api', window.location.origin).origin;
 
   return (
     <section className="container page stack stack--lg">
@@ -51,7 +50,7 @@ export default function ProductDetails() {
           <article className="panel product-details">
             <img
               className="product-details__image"
-              src={new URL(item.image_url, apiOrigin).href}
+              src={productImageUrl(item.image_url)}
               alt={`${item.name} product`}
             />
             <div className="product-details__body stack">

@@ -1,10 +1,10 @@
 import { useCallback, useState } from 'react';
-import { Button, DataState, Skeleton, StatusBadge, StockBadge } from '@/components/ui';
-import { api } from '@/lib/api';
+import { Button, ConfirmAction, DataState, Skeleton, StatusBadge, StockBadge } from '@/components/ui';
+import { api, productImageUrl } from '@/lib/api';
 import { formatEnumLabel, money } from '@/lib/format';
 import type { ProductSummary } from '@/types/api';
 import { useAsync } from '@/hooks/useAsync';
-import ManagementList, { ConfirmAction } from './ManagementList';
+import ManagementList from './ManagementList';
 import './admin-products.css';
 
 interface AdminProduct extends ProductSummary {
@@ -85,7 +85,6 @@ function AdminProductDetail({
     return response.data;
   }, [productId]);
   const product = useAsync(load);
-  const apiOrigin = new URL(import.meta.env.VITE_API_URL ?? '/api', window.location.origin).origin;
 
   return (
     <section className="panel admin-product-detail stack">
@@ -102,7 +101,7 @@ function AdminProductDetail({
           <div className="admin-product-detail__content">
             <img
               className="admin-product-detail__image"
-              src={new URL(item.image_url, apiOrigin).href}
+              src={productImageUrl(item.image_url)}
               alt={`${item.name} product`}
             />
             <div className="stack">

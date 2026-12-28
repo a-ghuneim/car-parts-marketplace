@@ -5,19 +5,22 @@ import { Button } from '@/components/ui';
 import { mainNav } from '@/config/navigation';
 import { easeOut } from '@/lib/motion';
 import { dashboardPath, useSession } from '@/context/Session';
+import type { MainNavItem } from '@/types';
 import LogoutButton from './LogoutButton';
 
 interface MobileMenuProps {
+  accountLinks: MainNavItem[];
   onNavigate: () => void;
 }
 
 const links = [...mainNav, { to: '/cart', label: 'Cart' }];
 
 /** Full-height menu for phones and tablets. */
-export default function MobileMenu({ onNavigate }: MobileMenuProps) {
+export default function MobileMenu({ accountLinks, onNavigate }: MobileMenuProps) {
   const { state } = useSession();
   const user = state.data?.user;
   const dashboard = dashboardPath(state.data);
+  const menuLinks = [...links, ...accountLinks];
   return (
     <m.div
       id="mobile-menu"
@@ -28,7 +31,7 @@ export default function MobileMenu({ onNavigate }: MobileMenuProps) {
       transition={{ duration: 0.45, ease: easeOut }}
     >
       <nav aria-label="Main">
-        {links.map((link, index) => (
+        {menuLinks.map((link, index) => (
           <NavLink key={link.to} to={link.to} className="mobile-menu__link" style={{ '--i': index } as CSSProperties} onClick={onNavigate}>
             {link.label}
           </NavLink>
@@ -37,8 +40,6 @@ export default function MobileMenu({ onNavigate }: MobileMenuProps) {
       <div className="mobile-menu__account">
         {user ? (
           <>
-            {user.role === 'CUSTOMER' && <Link to="/orders" onClick={onNavigate}>My orders</Link>}
-            <Link to="/profile" onClick={onNavigate}>Profile</Link>
             {dashboard && (
               <Button as={Link} to={dashboard} variant="dark" size="lg" fullWidth onClick={onNavigate}>
                 Go to your dashboard

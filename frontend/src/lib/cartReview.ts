@@ -38,14 +38,15 @@ export interface SellerGroup {
 
 export interface CartReview {
   groups: SellerGroup[];
+  reviewedLines: ReviewedLine[];
   includedLines: ReviewedLine[];
+  changedPriceLines: ReviewedLine[];
   unavailableLines: CartLine[];
   failedLines: CartLine[];
   uncheckedCount: number;
   totalCents: number;
   itemCount: number;
   attentionCount: number;
-  priceChangeCount: number;
 }
 
 export const toCents = (price: string) => Math.round(Number(price) * 100);
@@ -79,13 +80,15 @@ function reviewLine(line: CartLine, product: CartProduct): ReviewedLine {
     problem = `Only ${product.stock} left in stock. Lower the quantity to include it in your order.`;
   }
 
-  const priceChanged = line.seen_price !== undefined && toCents(line.seen_price) !== toCents(product.price);
+  const currentPrice = toCents(product.price);
+  const seenPrice = line.seen_price;
+  const priceChanged = seenPrice !== undefined && toCents(seenPrice) !== currentPrice;
   return {
     line,
     product,
     problem,
-    previousPrice: priceChanged ? line.seen_price ?? null : null,
-    lineCents: toCents(product.price) * line.quantity,
+    previousPrice: priceChanged ? seenPrice : null,
+    lineCents: currentPrice * line.quantity,
   };
 }
 
@@ -121,13 +124,14 @@ export function reviewCart(lines: CartLine[], checks: Record<number, ProductChec
   const includedLines = reviewedLines.filter((reviewedLine) => !reviewedLine.problem);
   return {
     groups,
+    reviewedLines,
     includedLines,
+    changedPriceLines: reviewedLines.filter((reviewedLine) => reviewedLine.previousPrice),
     unavailableLines,
     failedLines,
     uncheckedCount,
     totalCents: groups.reduce((sum, group) => sum + group.subtotalCents, 0),
     itemCount: includedLines.reduce((sum, reviewedLine) => sum + reviewedLine.line.quantity, 0),
     attentionCount: reviewedLines.length - includedLines.length + unavailableLines.length + failedLines.length,
-    priceChangeCount: reviewedLines.filter((reviewedLine) => reviewedLine.previousPrice).length,
   };
 }

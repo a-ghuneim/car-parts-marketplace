@@ -6,6 +6,11 @@
  */
 const BASE_URL = import.meta.env.VITE_API_URL ?? '/api';
 
+export function productImageUrl(imagePath: string) {
+  const apiOrigin = new URL(BASE_URL, window.location.origin).origin;
+  return new URL(imagePath, apiOrigin).href;
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,

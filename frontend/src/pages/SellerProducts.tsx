@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, StatusBadge } from '@/components/ui';
+import { Button, ConfirmAction, StatusBadge } from '@/components/ui';
 import ReferenceSelect from '@/components/ui/ReferenceSelect';
-import { api } from '@/lib/api';
+import { api, productImageUrl } from '@/lib/api';
 import { formatEnumLabel, money } from '@/lib/format';
-import ManagementList, { ConfirmAction } from './ManagementList';
+import ManagementList from './ManagementList';
 
 interface Product {
   id: number;
@@ -19,7 +19,6 @@ interface Product {
 
 export default function SellerProducts() {
   const [categoryId, setCategoryId] = useState('');
-  const apiOrigin = new URL(import.meta.env.VITE_API_URL ?? '/api', window.location.origin).origin;
   const categoryFilter = useMemo<Record<string, string> | undefined>(() => {
     return categoryId ? { category_id: categoryId } : undefined;
   }, [categoryId]);
@@ -69,7 +68,7 @@ export default function SellerProducts() {
       columns={[
         {
           label: 'Photo',
-          cell: (product) => <img className="listing-photo" src={new URL(product.image_url, apiOrigin).href} alt="" />,
+          cell: (product) => <img className="listing-photo" src={productImageUrl(product.image_url)} alt="" />,
         },
         { label: 'Product', className: 'table-primary', cell: (product) => product.name },
         { label: 'Category', cell: (product) => product.category.name },

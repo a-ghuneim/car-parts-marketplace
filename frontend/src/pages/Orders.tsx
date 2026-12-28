@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import CustomerOnly from '@/components/orders/CustomerOnly';
-import { Button, DataState, Skeleton, StatusBadge } from '@/components/ui';
+import { Button, DataState, Pagination, Skeleton, StatusBadge } from '@/components/ui';
 import { useAsync } from '@/hooks/useAsync';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { api } from '@/lib/api';
@@ -82,11 +82,13 @@ function OrderHistory() {
               {data.map((order) => <OrderCard key={order.id} order={order} />)}
             </ul>
             {meta.total_pages > 1 && (
-              <nav className="order-pagination" aria-label="Order pages">
-                <Button size="sm" variant="ghost" disabled={page === 1} onClick={() => showPage(page - 1)}>Previous</Button>
-                <span>Page {page} of {meta.total_pages}</span>
-                <Button size="sm" variant="ghost" disabled={page >= meta.total_pages} onClick={() => showPage(page + 1)}>Next</Button>
-              </nav>
+              <Pagination
+                className="order-pagination"
+                label="Order pages"
+                page={page}
+                totalPages={meta.total_pages}
+                onPageChange={showPage}
+              />
             )}
           </div>
         );

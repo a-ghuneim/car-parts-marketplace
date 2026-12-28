@@ -1,18 +1,17 @@
 import { Link } from 'react-router-dom';
 import AddToCartButton from '@/components/products/AddToCartButton';
 import { Skeleton, StockBadge } from '@/components/ui';
+import { productImageUrl } from '@/lib/api';
 import { formatEnumLabel, money } from '@/lib/format';
 import type { ProductSummary } from '@/types/api';
 import './product-card.css';
-
-const apiOrigin = new URL(import.meta.env.VITE_API_URL ?? '/api', window.location.origin).origin;
 
 export default function ProductCard({ product }: { product: ProductSummary }) {
   return (
     <article className="panel product-card">
       {/* The product name already links to the same page for keyboard and screen reader users. */}
       <Link to={`/products/${product.id}`} className="product-card__image" tabIndex={-1} aria-hidden="true">
-        <img src={new URL(product.image_url, apiOrigin).href} alt="" loading="lazy" />
+        <img src={productImageUrl(product.image_url)} alt="" loading="lazy" />
       </Link>
       <div className="product-card__body">
         <p className="product-card__category">{product.category.name}</p>

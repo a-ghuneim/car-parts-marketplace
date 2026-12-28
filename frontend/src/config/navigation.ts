@@ -8,6 +8,11 @@ export const mainNav: MainNavItem[] = [
   { to: '/sell', label: 'Sell' },
 ];
 
+export const accountNav = [
+  { to: '/orders', label: 'My orders', customerOnly: true },
+  { to: '/profile', label: 'Profile' },
+];
+
 export const sellerNav: SidebarItem[] = [
   { to: '/dashboard', label: 'Overview', icon: 'grid', end: true },
   { to: '/dashboard/listings', label: 'My listings', icon: 'box', end: true },

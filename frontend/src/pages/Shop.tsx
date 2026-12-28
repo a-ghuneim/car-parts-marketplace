@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Button, DataState, Input, Select } from '@/components/ui';
+import { Button, DataState, Input, Pagination, Select } from '@/components/ui';
 import ProductCard, { ProductCardSkeleton } from '@/components/ProductCard';
 import { useCategories } from '@/context/CategoriesContext';
 import { useAsync } from '@/hooks/useAsync';
@@ -22,61 +22,16 @@ export default function Shop() {
   const vehicles = useAsync(getVehicles);
   const page = Math.max(Number(searchParams.get('page') ?? '1') || 1, 1);
   const selectedCondition = searchParams.get('condition')?.toUpperCase() ?? '';
+  const selectedCategoryId = searchParams.get('category_id') ?? searchParams.get('category') ?? '';
+  const selectedMakeId = searchParams.get('make_id') ?? '';
+  const selectedModelId = searchParams.get('model_id') ?? '';
   const urlSearch = searchParams.get('search') ?? searchParams.get('q') ?? '';
   const [searchTerm, setSearchTerm] = useState(urlSearch);
 
-  useEffect(() => {
-    setSearchTerm(urlSearch);
-  }, [urlSearch]);
-
-  useEffect(() => {
-    const search = searchTerm.trim();
-    if (search === urlSearch.trim()) {
-      return;
-    }
-
-    const timeout = window.setTimeout(() => {
-      const nextParams = new URLSearchParams(searchParams);
-      nextParams.delete('q');
-      if (search) {
-        nextParams.set('search', search);
-      } else {
-        nextParams.delete('search');
-      }
-      nextParams.delete('page');
-      setSearchParams(nextParams);
-    }, 400);
-
-    return () => window.clearTimeout(timeout);
-  }, [searchParams, searchTerm, setSearchParams, urlSearch]);
-
-  const load = useCallback((signal: AbortSignal) => {
-    const params: Record<string, string | number> = { page, limit: 20 };
-    for (const key of [
-      'search',
-      'category_id',
-      'min_price',
-      'max_price',
-      'in_stock',
-      'sort',
-      'make_id',
-      'model_id',
-      'year',
-    ]) {
-      const value = searchParams.get(key);
-      if (value) params[key] = value;
-    }
-    if (selectedCondition) params.condition = selectedCondition;
-    const query = searchParams.get('q');
-    if (query) params.search = query;
-    if (searchParams.has('category')) params.category_id = searchParams.get('category') ?? '';
-    return api.get<ProductResponse>('/products', { signal, params });
-  }, [page, searchParams, selectedCondition]);
-
-  const products = useAsync(load);
-
-  function updateFilter(name: string, value: string) {
+  const updateFilter = useCallback((name: string, value: string) => {
     const nextParams = new URLSearchParams(searchParams);
+
+    // Old links can use shorter filter names. Clear the old name when the filter changes.
     if (name === 'search') {
       nextParams.delete('q');
     }
@@ -88,16 +43,52 @@ export default function Shop() {
     } else {
       nextParams.delete(name);
     }
+
+    // Each vehicle choice depends on the selection above it.
     if (name === 'make_id') {
       nextParams.delete('model_id');
-      nextParams.delete('year');
     }
-    if (name === 'model_id') {
+    if (name === 'make_id' || name === 'model_id') {
       nextParams.delete('year');
     }
     nextParams.delete('page');
     setSearchParams(nextParams);
-  }
+  }, [searchParams, setSearchParams]);
+
+  useEffect(() => {
+    setSearchTerm(urlSearch);
+  }, [urlSearch]);
+
+  useEffect(() => {
+    const search = searchTerm.trim();
+    if (search === urlSearch.trim()) {
+      return;
+    }
+
+    const timeout = window.setTimeout(() => updateFilter('search', search), 400);
+
+    return () => window.clearTimeout(timeout);
+  }, [searchTerm, updateFilter, urlSearch]);
+
+  const load = useCallback((signal: AbortSignal) => api.get<ProductResponse>('/products', {
+    signal,
+    params: {
+      page,
+      limit: 20,
+      search: searchParams.get('q') || urlSearch || undefined,
+      category_id: searchParams.get('category') ?? (selectedCategoryId || undefined),
+      condition: selectedCondition || undefined,
+      min_price: searchParams.get('min_price') || undefined,
+      max_price: searchParams.get('max_price') || undefined,
+      in_stock: searchParams.get('in_stock') || undefined,
+      sort: searchParams.get('sort') || undefined,
+      make_id: selectedMakeId || undefined,
+      model_id: selectedModelId || undefined,
+      year: searchParams.get('year') || undefined,
+    },
+  }), [page, searchParams, selectedCategoryId, selectedCondition, selectedMakeId, selectedModelId, urlSearch]);
+
+  const products = useAsync(load);
 
   function clearFilters() {
     setSearchParams({});
@@ -113,9 +104,13 @@ export default function Shop() {
     ? categories.data.map(category => ({ value: String(category.id), label: category.name }))
     : [];
   const makes = vehicles.status === 'success' ? vehicles.data : [];
-  const selectedMakeId = searchParams.get('make_id') ?? '';
-  const selectedModelId = searchParams.get('model_id') ?? '';
   const models = makes.find(make => String(make.id) === selectedMakeId)?.models ?? [];
+  let makePlaceholder = 'Any make';
+  if (vehicles.status === 'loading') {
+    makePlaceholder = 'Loading makes';
+  } else if (makes.length === 0) {
+    makePlaceholder = 'No makes available';
+  }
 
   return (
     <section className="container page stack stack--lg">
@@ -133,7 +128,7 @@ export default function Shop() {
             label="Category"
             placeholder="All categories"
             options={categoryOptions}
-            value={searchParams.get('category_id') ?? searchParams.get('category') ?? ''}
+            value={selectedCategoryId}
             onChange={(event) => updateFilter('category_id', event.target.value)}
           />
           <Select
@@ -151,7 +146,7 @@ export default function Shop() {
           )}
           <Select
             label="Make"
-            placeholder={vehicles.status === 'loading' ? 'Loading makes' : makes.length ? 'Any make' : 'No makes available'}
+            placeholder={makePlaceholder}
             options={makes.map(make => ({ value: String(make.id), label: make.name }))}
             value={selectedMakeId}
             disabled={vehicles.status !== 'success' || makes.length === 0}
@@ -233,11 +228,13 @@ export default function Shop() {
                     <ProductCard key={product.id} product={product} />
                   ))}
                 </div>
-                <div className="shop-pagination">
-                  <Button size="sm" variant="ghost" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</Button>
-                  <span>Page {page}{response.meta.total_pages > 0 && ` of ${response.meta.total_pages}`}</span>
-                  <Button size="sm" variant="ghost" disabled={page >= response.meta.total_pages} onClick={() => setPage(page + 1)}>Next</Button>
-                </div>
+                <Pagination
+                  className="shop-pagination"
+                  label="Shop pages"
+                  page={page}
+                  totalPages={response.meta.total_pages}
+                  onPageChange={setPage}
+                />
               </>
             )}
           </DataState>

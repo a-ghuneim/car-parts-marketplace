@@ -6,6 +6,7 @@ import { useCart, type CartLine } from '@/context/useCart';
 import { useCartReview } from '@/hooks/useCartReview';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { centsToMoney, groupSubtotal, type ReviewedLine } from '@/lib/cartReview';
+import { productImageUrl } from '@/lib/api';
 import { formatEnumLabel, money } from '@/lib/format';
 import './cart.css';
 
@@ -62,7 +63,8 @@ function CartContents({ lines }: { lines: CartLine[] }) {
   const cart = useCart();
   const [message, setMessage] = useState('');
   const { review, refresh } = useCartReview(lines);
-  const { groups, unavailableLines, failedLines, uncheckedCount, totalCents, itemCount, attentionCount, priceChangeCount } = review;
+  const { groups, unavailableLines, failedLines, uncheckedCount, totalCents, itemCount, attentionCount } = review;
+  const priceChangeCount = review.changedPriceLines.length;
   const canCheckOut = uncheckedCount === 0 && attentionCount === 0 && priceChangeCount === 0 && itemCount > 0;
 
   function runCartChange(change: () => void) {
@@ -194,12 +196,11 @@ interface CartItemProps {
 
 function CartItem({ reviewedLine, onQuantityChange, onAcceptPrice, onRemove }: CartItemProps) {
   const { line, product, problem, previousPrice, lineCents } = reviewedLine;
-  const apiOrigin = new URL(import.meta.env.VITE_API_URL ?? '/api', window.location.origin).origin;
   const isOverStock = product.stock > 0 && line.quantity > product.stock;
 
   return (
     <li className="cart-item">
-      <img className="cart-item__image" src={new URL(product.image_url, apiOrigin).href} alt="" width={88} height={88} />
+      <img className="cart-item__image" src={productImageUrl(product.image_url)} alt="" width={88} height={88} />
       <div className="cart-item__details stack">
         <div>
           <Link className="cart-item__name" to={`/products/${product.id}`}>{product.name}</Link>

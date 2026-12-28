@@ -1,5 +1,5 @@
 import { useCallback, useState, type ReactNode } from 'react';
-import { Button, DataState, Input, Select, Skeleton, Table, type Column, type Option } from '@/components/ui';
+import { DataState, Input, Pagination, Select, Skeleton, Table, type Column, type Option } from '@/components/ui';
 import { useAsync } from '@/hooks/useAsync';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { api } from '@/lib/api';
@@ -28,17 +28,10 @@ interface ManagementListProps<Row extends ListRow> {
   extraFilters?: (resetFilters: () => void) => ReactNode;
   columns: Column<Row>[];
   actions?: (row: Row, reload: () => void) => ReactNode;
-  version?: number;
   extraParams?: Record<string, string>;
 }
 
-export default function ManagementList<Row extends ListRow>(props: ManagementListProps<Row>) {
-  usePageTitle(props.title);
-  // A new version resets the filters and page after a record is saved.
-  return <ListContent key={props.version} {...props} />;
-}
-
-function ListContent<Row extends ListRow>({
+export default function ManagementList<Row extends ListRow>({
   title,
   path,
   filters = [],
@@ -47,6 +40,7 @@ function ListContent<Row extends ListRow>({
   actions,
   extraParams,
 }: ManagementListProps<Row>) {
+  usePageTitle(title);
   const [page, setPage] = useState(1);
   const [selectedFilters, setSelectedFilters] = useState<Record<string, string>>({});
 
@@ -126,55 +120,17 @@ function ListContent<Row extends ListRow>({
               ) : (
                 <p className="management-list__body">No results.</p>
               )}
-              <div className="management-list__pagination">
-                <Button size="sm" variant="ghost" disabled={page === 1} onClick={() => setPage(page - 1)}>
-                  Previous
-                </Button>
-                <span>Page {page}{meta.total_pages > 0 && ` of ${meta.total_pages}`}</span>
-                <Button size="sm" variant="ghost" disabled={page >= meta.total_pages} onClick={() => setPage(page + 1)}>
-                  Next
-                </Button>
-              </div>
+              <Pagination
+                className="management-list__pagination"
+                label={`${title} pages`}
+                page={page}
+                totalPages={meta.total_pages}
+                onPageChange={setPage}
+              />
             </>
           )}
         </DataState>
       </div>
     </section>
-  );
-}
-
-interface ConfirmActionProps {
-  label: string;
-  subject: string;
-  onConfirm: () => Promise<void>;
-}
-
-export function ConfirmAction({ label, subject, onConfirm }: ConfirmActionProps) {
-  const [isUpdating, setIsUpdating] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
-
-  const action = `${label} ${subject}`;
-
-  async function confirmUpdate() {
-    if (!window.confirm(action + '?')) {
-      return;
-    }
-
-    setIsUpdating(true);
-    setErrorMessage('');
-    try {
-      await onConfirm();
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Update failed.');
-    } finally {
-      setIsUpdating(false);
-    }
-  }
-
-  return (
-    <>
-      <Button size="sm" variant="ghost" aria-label={action} loading={isUpdating} onClick={confirmUpdate}>{label}</Button>
-      {errorMessage && <span className="form-message" role="alert">{errorMessage}</span>}
-    </>
   );
 }

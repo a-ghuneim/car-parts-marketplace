@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { StatusBadge } from '@/components/ui';
+import { ConfirmAction, StatusBadge } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatEnumLabel } from '@/lib/format';
-import ManagementList, { ConfirmAction } from './ManagementList';
+import ManagementList from './ManagementList';
 
 interface User {
   id: number;
