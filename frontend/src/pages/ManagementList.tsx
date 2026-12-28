@@ -24,6 +24,7 @@ interface ListFilter {
 interface ManagementListProps<Row extends ListRow> {
   title: string;
   path: string;
+  showSearch?: boolean;
   filters?: ListFilter[];
   extraFilters?: (resetFilters: () => void) => ReactNode;
   columns: Column<Row>[];
@@ -34,6 +35,7 @@ interface ManagementListProps<Row extends ListRow> {
 export default function ManagementList<Row extends ListRow>({
   title,
   path,
+  showSearch = true,
   filters = [],
   extraFilters,
   columns,
@@ -83,14 +85,16 @@ export default function ManagementList<Row extends ListRow>({
       <h1>{title}</h1>
       <div className="panel management-list">
         <div className="management-list__filters">
-          <Input
-            className="management-list__search"
-            label="Search"
-            type="search"
-            placeholder={`Search ${title.toLowerCase()}`}
-            value={selectedFilters.search ?? ''}
-            onChange={(event) => changeFilter('search', event.target.value)}
-          />
+          {showSearch && (
+            <Input
+              className="management-list__search"
+              label="Search"
+              type="search"
+              placeholder={`Search ${title.toLowerCase()}`}
+              value={selectedFilters.search ?? ''}
+              onChange={(event) => changeFilter('search', event.target.value)}
+            />
+          )}
           {extraFilters?.(resetFilters)}
           {filters.map(({ name, label, options }) => (
             <Select

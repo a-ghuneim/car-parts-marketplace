@@ -49,7 +49,10 @@ function CustomerOrder({ orderId }: { orderId: string }) {
     <DataState state={order} onRetry={order.reload} skeleton={<Skeleton height={360} />}>
       {(placedOrder) => (
         <div className="panel stack order-page">
-          <p className="order-page__date">Placed {formatOrderDateTime(placedOrder.created_at)}</p>
+          <div className="row">
+            <p className="order-page__date">Placed {formatOrderDateTime(placedOrder.created_at)}</p>
+            <Button size="sm" variant="ghost" onClick={order.reload}>Refresh status</Button>
+          </div>
           <OrderDetails order={placedOrder} />
         </div>
       )}
