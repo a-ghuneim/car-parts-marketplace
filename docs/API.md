@@ -1,12 +1,6 @@
 # Car Parts Marketplace — REST API Contract
 
-**Version:** 1.0 (proposed for team review)  
-**Jira:** [CPM-18 — Define REST API Contracts](https://ahmadmghuneim.atlassian.net/browse/CPM-18)  
-**Team:** Ahmad Ghuneim, Bilal Yassin, Louay Abou Merhi  
-**Database:** PostgreSQL, 10-table MVP schema (car_parts_marketplace_v2.sql)  
-**Scope:** Two-week MVP; new and used car parts, multiple sellers, cash on delivery.
-
-This document is the shared agreement between frontend and backend developers. Implement against it rather than inventing independent routes or response formats. Examples use fictional records.
+This contract describes the marketplace API for new and used car parts, multiple sellers, and cash on delivery. See the [local setup guide](../README.md), the [PostgreSQL v2 ERD](ERD.md), and the [MVP requirements](REQUIREMENTS.md). The original contract is tracked in [CPM-18](https://ahmadmghuneim.atlassian.net/browse/CPM-18).
 
 ## 1. General conventions
 
@@ -15,14 +9,14 @@ This document is the shared agreement between frontend and backend developers. I
 | Base URL | `http://localhost:3001/api` for local development |
 | Frontend configuration | `VITE_API_URL`, including `/api`. Defaults to `/api` |
 | Request and response format | JSON, except multipart product-image uploads |
-| Field naming | snake_case |
+| Field naming | snake_case, except registration's `confirmPassword` |
 | Identifiers | Positive integer IDs |
 | Currency | USD only |
 | Money in JSON | Decimal strings with two decimal places, e.g. `"45.00"`; validate and calculate using decimal arithmetic, not floating-point |
 | Dates | ISO 8601 UTC, e.g. `"2026-12-16T09:00:00Z"` |
 | Enumerations | Uppercase strings |
 | Nullable fields | Return `null` when absent |
-| Pagination | `page=1&limit=20`; limit 1–100; stable order with ID as tie-breaker |
+| Pagination | Defaults to `page=1&limit=10`. Page 1–1,000,000 and limit 1–100. |
 | Authentication | JWT in the HTTP-only `partline_session` cookie |
 | Cart | React Context + localStorage; no server cart or cart endpoints |
 | Payment | Cash on delivery (COD) only |
@@ -32,7 +26,7 @@ Use HTTP methods consistently: GET reads; POST creates; PATCH partially updates;
 
 ### Successful response
 
-All successful JSON responses use:
+Successful JSON responses use this envelope, with separate forms for [health checks](#get-health) and [logout](#post-authlogout).
 
 ```json
 {
@@ -76,21 +70,23 @@ An empty collection returns HTTP 200 with `data: []`, `total: 0`, and `total_pag
 }
 ```
 
-`code` is a stable machine-readable string. `message` is suitable for display. `details` is optional: field validation uses an array of field/message pairs; checkout conflicts use the structured object defined in section 8. Do not expose stack traces, SQL statements, password hashes, credentials, or JWT secrets.
+`code` is a machine-readable string when present. `message` is suitable for display. Field validation uses optional `details` with an array of field/message pairs. Checkout conflicts use the structured object in section 8.
 
 | HTTP status | Example error codes | Meaning |
 |---|---|---|
 | 200 | — | Successful read or update |
 | 201 | — | Resource successfully created |
-| 400 | VALIDATION_ERROR, INVALID_JSON | Invalid input or malformed request |
-| 401 | AUTH_REQUIRED, INVALID_TOKEN, INVALID_CREDENTIALS | Missing/invalid/expired access token or invalid login |
-| 403 | FORBIDDEN, ACCOUNT_SUSPENDED, SELLER_NOT_APPROVED | Authenticated but not permitted; suspended login also rejected |
-| 404 | NOT_FOUND, PRODUCT_NOT_FOUND | Resource not found or deliberately hidden from non-owner |
-| 409 | EMAIL_EXISTS, DUPLICATE_RESOURCE, PRICE_CHANGED, INSUFFICIENT_STOCK, PRODUCT_UNAVAILABLE, INVALID_STATUS_TRANSITION | Conflict with current state |
-| 413 | FILE_TOO_LARGE | Image exceeds upload limit |
+| 204 | — | Logout succeeded with no response body |
+| 400 | VALIDATION_ERROR | Invalid input or malformed JSON |
+| 401 | AUTH_REQUIRED, INVALID_CREDENTIALS | Missing, invalid, or expired session, or incorrect login |
+| 403 | FORBIDDEN, ACCOUNT_SUSPENDED, SELLER_NOT_APPROVED, CSRF_REQUIRED | A permission, account, approval, or CSRF check failed |
+| 404 | NOT_FOUND | Resource is missing, hidden, or owned by another account |
+| 409 | EMAIL_EXISTS, DUPLICATE_RESOURCE, PRICE_CHANGED, INSUFFICIENT_STOCK, PRODUCT_UNAVAILABLE, INVALID_STATUS_TRANSITION, STOCK_LIMIT_EXCEEDED | Conflict with current state |
+| 413 | FILE_TOO_LARGE | Image or JSON body exceeds its size limit |
 | 415 | UNSUPPORTED_MEDIA_TYPE | Unsupported request or image type |
 | 429 | RATE_LIMITED | Too many requests |
 | 500 | INTERNAL_ERROR | Unexpected server failure |
+| 503 | — | The readiness check could not reach PostgreSQL |
 
 Any other errors must use the same JSON envelope. The frontend branches on HTTP status and error code, not the message.
 
@@ -131,6 +127,7 @@ Routes below are relative to `/api`. Request bodies and response data follow in 
 | Method | Route | Access | Success |
 |---|---|---|---|
 | GET | /health | Public | 200 |
+| GET | /health/ready | Public | 200 |
 | POST | /auth/register | Public | 201 |
 | POST | /auth/login | Public | 200 |
 | POST | /auth/logout | Public | 204 |
@@ -185,8 +182,12 @@ No `/cart` or `/cart-items` endpoints. Product archiving/restoring is handled by
 Public health check. No request body.
 
 ```json
-{"success": true, "data": {"status": "ok"}}
+{"status": "ok"}
 ```
+
+### GET /health/ready
+
+Public database readiness check. It returns `{"status":"ready"}` with HTTP 200 when PostgreSQL responds, or HTTP 503 with an error envelope on failure. Both health routes run outside the API rate limit.
 
 ### POST /auth/register
 
@@ -197,12 +198,13 @@ Request:
   "name": "Omar Saleh",
   "email": "omar@example.com",
   "password": "ExamplePassword123!",
+  "confirmPassword": "ExamplePassword123!",
   "role": "CUSTOMER",
   "phone": "+96170000000"
 }
 ```
 
-Required: name (1–100 characters), email (valid, trimmed and lowercased, max 255), password (8 to 128 characters), role (CUSTOMER or SELLER). Phone is optional (max 20 characters). Email must be unique; duplicate returns 409 EMAIL_EXISTS. Store creation is separate for sellers. Registration does not log the user in automatically.
+Required fields are name (1–100 characters), email (valid, trimmed and lowercased, max 255), password (8 to 128 characters), matching confirmPassword, and role (CUSTOMER or SELLER). Phone is optional (max 20 characters). A duplicate email returns 409 EMAIL_EXISTS. Store creation is separate for sellers. Registration does not log the user in automatically.
 
 201 response data (User):
 
@@ -216,6 +218,8 @@ Required: name (1–100 characters), email (valid, trimmed and lowercased, max 2
   "status": "ACTIVE"
 }
 ```
+
+The registration response also includes top-level `user` (the same object as `data`) and a role-specific `message`.
 
 ### POST /auth/login
 
@@ -338,15 +342,15 @@ Optional query parameters (combine with AND; search matches name OR part_number)
 
 | Parameter | Type / allowed value |
 |---|---|
-| search | String, partial case-insensitive name or part number |
+| search | Up to 200 characters, partial case-insensitive name or part number |
 | category_id | Positive integer |
 | condition | NEW or USED |
 | min_price, max_price | Nonnegative decimal strings; min <= max |
-| in_stock | true or false; omitted = both |
+| in_stock | true for positive stock, false for zero stock, omitted for both |
 | make_id | Positive integer |
 | model_id | Positive integer, must belong to make_id if both provided |
-| year | Integer >= 1900; requires model_id |
-| sort | newest (default), price_asc, price_desc |
+| year | Integer from 1900 to 2100, requires model_id |
+| sort | newest (descending ID, default), price_asc, price_desc |
 | page, limit | Pagination |
 
 Example:
@@ -454,13 +458,13 @@ Example value of the data field:
 
 Required: name (max 200), nonblank description, active category_id, condition (NEW/USED), positive DECIMAL(10,2) price, stock (nonnegative integer), image. part_number is optional (max 100). USED requires nonblank condition_notes and a seller-provided photo of that part showing its condition; NEW notes may be null. compatibilities optional (default empty array); validate active car_model_id, active make, no duplicate model/year ranges, and 1900 <= year_from <= year_to <= 32767. For reasonable UI defaults, restrict year selections to actual vehicle production years.
 
-Accept JPG/JPEG, PNG, and WebP up to 5 MB. Validate both the declared media type and actual image content, generate safe filenames, and serve from the configured uploads/static directory. The seller must provide a photo of the actual part; file checks cannot guarantee photo authenticity. Do not accept arbitrary client image_url or seller_id.
+Accept JPG/JPEG, PNG, and WebP up to 5 MiB. The server checks the declared media type and decoded image, converts the image to WebP under a generated filename, and serves it under `/uploads`. For used listings the seller must provide a photo of the actual part. The client cannot set `image_url` or `seller_id`.
 
 201 response data: created ProductDetail. Server sets ACTIVE initial status and seller_id from the authenticated seller profile. Creating a listing and its compatibility rows should be atomic; clean up orphan uploads on failure.
 
 ### PATCH /products/:id
 
-Use multipart/form-data with `data` (a non-empty JSON object containing the fields to change) and optional `image` (one replacement photo). Without an image, preserve the current image. Apply the create validation rules to the merged product; USED products require nonblank condition_notes and an image. When changing a NEW listing to USED, include a replacement image of the part.
+Use multipart/form-data with `data` (a JSON string containing the fields to change) and optional `image` (one replacement photo). Without an image, the current image is kept. The merged product follows the create validation rules. USED products require nonblank condition_notes and an image. When changing a NEW listing to USED, include a replacement image of the part.
 
 ```json
 {
@@ -470,11 +474,11 @@ Use multipart/form-data with `data` (a non-empty JSON object containing the fiel
 }
 ```
 
-The `data` object may be empty when replacing only the image. Use the same JPG/JPEG, PNG, WebP and 5 MB image checks as POST. Sellers can edit only their own listings; removed listings are read-only.
+Send `data` as `{}` when replacing only the image. The image checks match POST. Sellers can edit only their own listings. The write route returns 404 for another seller's listing or a removed listing.
 
 When `compatibilities` is included, it replaces the full compatibility list atomically. An empty array removes all compatibilities. When absent, retain the existing list. Thus no dedicated compatibility subresource routes are needed.
 
-The create rules apply to the replacement list, with one exception: a row already saved on the product, with the same model and years, may stay after an admin archives its model or make. New or changed rows require an active model and make. Invalid compatibility returns 400 with messages under `details.compatibilities`, for example "Starting year cannot exceed ending year" or "Each vehicle model and year range can be listed only once"; the saved list is left unchanged.
+The create rules apply to the replacement list. A previously saved row may stay after an admin archives its model or make if the model and years are unchanged. New or changed rows require an active model and make. Invalid compatibility returns 400 with entries in `error.details` whose `field` is `compatibilities`. The saved list is left unchanged.
 
 Archive:
 
@@ -504,7 +508,7 @@ Each stored cart line is `{"product_id": 5, "quantity": 2, "seen_price": "45.00"
 
 ### POST /orders
 
-Customer authentication required. Send one item per product (merge duplicates in React; backend rejects duplicate product IDs). Item product_id and quantity are required. Optional expected_unit_price allows change detection, not client price control. The frontend should send the price last displayed to the customer for every item.
+Requires an authenticated, active customer. Send one item per product with `product_id` and `quantity`. The frontend sends the last displayed price as `expected_unit_price` to detect price changes. The server always calculates totals from its current database prices.
 
 Request:
 
@@ -522,8 +526,8 @@ Request:
 ```
 
 Validation:
-- items must be a nonempty array, with positive integer product_id and quantity; reject duplicates and invalid quantities with 400.
-- recipient_name: required, nonblank, max 100 characters; recipient_phone: required, nonblank, max 20; shipping_address: required, nonblank; notes optional/nullable.
+- `items` accepts 1–100 distinct products with positive integer IDs and quantities up to 2,147,483,647. Duplicate IDs and invalid quantities return 400.
+- `recipient_name`, `recipient_phone`, and `shipping_address` are required and nonblank, with limits of 100, 20, and 2,000 characters respectively. `notes` is optional or null, up to 2,000 characters.
 - expected_unit_price, when supplied, must be a positive valid decimal money string. No customer_id, seller_id, total_amount, unit_price, status, or payment fields writable by client. COD is assigned by server.
 - Without expected prices, the backend uses current authoritative prices. The frontend must normally supply known expected prices to detect changes.
 - Checkout is all-or-nothing: if any line fails, create no orders and deduct no stock.
@@ -535,7 +539,7 @@ Backend flow:
 4. Compute every line total, seller subtotal and overall total from database prices using decimal arithmetic. Use the customer ID from authentication.
 5. Insert one orders row, one seller_orders row per seller with PENDING status, and one order_items row per product. Snapshot product_name, product_condition, quantity and unit_price.
 6. Deduct stock atomically; prevent negative stock. If anything fails, roll back the entire transaction.
-7. Commit and return 201 only after success. Frontend clears its cart only after a confirmed 201, and navigates to the order confirmation.
+7. Commit and return 201 after success. The frontend then shows the confirmation and attempts to clear the cart.
 
 201 response data (CustomerOrderDetail):
 
@@ -653,7 +657,7 @@ HTTP 409 PRODUCT_UNAVAILABLE uses details.items with product_id and reason (NOT_
 
 #### Duplicate submissions
 
-Disable checkout while a submission is in flight, and do not automatically retry POST /orders after a timeout or uncertain network result. On ambiguous failure, retain the cart and tell the customer to check order history before trying again. Concurrent stock checks are still required. With the existing 10-table schema this basic safeguard is not a durable exactly-once guarantee: full server-side idempotency keys would require an additional agreed design/schema change. Do not silently introduce a cart or idempotency table.
+The checkout UI disables submission while a request is in flight. After an uncertain network or server result, it keeps the cart and asks the customer to check order history before retrying. Stock checks are transactional. The API has no durable idempotency key, so retrying after a lost response can create a second order.
 
 ## 9. Orders and status changes (CPM-52–55)
 
@@ -699,6 +703,7 @@ SellerOrderDetail example:
   "order_id": 100,
   "status": "PENDING",
   "subtotal": "90.00",
+  "created_at": "2026-12-16T10:00:00Z",
   "payment_method": "COD",
   "recipient_name": "Omar Saleh",
   "recipient_phone": "+96170000000",
@@ -820,6 +825,8 @@ CarModel object: `{"id":4,"make_id":1,"name":"Corolla","is_active":true}`. Exist
 
 Admin can remove any listing while preserving order history; sellers cannot restore a removed listing. Admin restoration is outside this MVP unless the team explicitly adds it.
 
+Admin detail includes saved compatibilities even when the make or model is archived. Each compatibility includes `car_make_id`.
+
 ### Marketplace orders
 
 | Route | Request | Response data |
@@ -864,27 +871,11 @@ Admin only. No parameters or body.
 
 Response data definitions: user_count all users; seller_count all SELLER accounts; pending_seller_count PENDING seller profiles; active_listing_count purchasable-or-zero-stock visible listings (same visibility as public catalog); order_count all orders. No charting/reporting APIs required.
 
-## 12. Integration checklist
+## 12. Integration review
 
-### Backend developers
+Review these behaviors when changing the relevant routes or screens. The [local setup guide](../README.md#build-and-verify) shows how to run the backend suite with PostgreSQL. The current automated tests cover order ownership, status transitions, cancellation concurrency, and rollback.
 
-- [ ] Create shared response utilities, error middleware and Zod schemas.
-- [ ] Implement protected routes using JWT, role and ownership checks.
-- [ ] Use the v2 database names and enum values.
-- [ ] Verify image upload and serving; never trust client seller_id or prices.
-- [ ] Test checkout transaction, price changes, insufficient stock, unauthorized access, concurrent last-unit purchase and pre-shipment cancellation.
-
-### Frontend developers
-
-- [ ] Use one API client with the configured base URL, credentials, and CSRF header for writes.
-- [ ] Define TypeScript types for response envelopes and the shared objects in this document.
-- [ ] Handle loading, empty results, validation errors, 401/403, 404, 409 and network failures.
-- [ ] Use React Context + localStorage for the cart; separate guest/user keys.
-- [ ] Send expected prices and handle changed price confirmation; clear cart only after 201.
-- [ ] Prevent repeated checkout clicks; avoid automatic POST retries.
-- [ ] Render actual seller order status and historical prices.
-
-### Minimum API tests before integration
+### Regression cases
 
 | Test | Expected outcome |
 |---|---|
@@ -908,16 +899,6 @@ Response data definitions: user_count all users; seller_count all SELLER account
 | Invalid status transition | 409 INVALID_STATUS_TRANSITION |
 | Failed checkout / successful checkout | Cart retained / cart cleared |
 
-## 13. Scope and team approval
+## 13. MVP scope and contract changes
 
-Out of scope: payment gateway, reviews, chat, wishlist, cross-device cart, real-time shipping integration, returns after shipment, server-side refresh sessions, and durable exactly-once checkout idempotency.
-
-The contract uses the current SQL v2 schema and Jira MVP scope. Proposed implementation conventions to approve: access-token lifetime, decimal strings, pagination, multipart product uploads (5 MB), embedded compatibility replacement, PATCH archiving, low-stock threshold, guest-cart merge, and the price-confirmation payload. Confirm the backend port and existing health route before implementation.
-
-| Reviewer | Approval |
-|---|---|
-| Ahmad Ghuneim | Pending |
-| Bilal Yassin | Pending |
-| Louay Abou Merhi | Pending |
-
-**CPM-18 is done when:** the team reviews this file, agrees on contracts, commits it under docs/API.md, and merges the documentation pull request. Change this document together whenever an API contract changes.
+See the [MVP limitations](REQUIREMENTS.md#9-out-of-scope-features) for payment, cart persistence, and checkout retry behavior. Update this contract with any API change and review the affected endpoints in the same pull request.
