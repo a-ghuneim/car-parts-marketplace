@@ -2,14 +2,7 @@
 
 The backend runs on Node.js 24 or later and stores marketplace data in PostgreSQL.
 
-## Run it locally
-
-1. From the `backend` directory, run `npm ci`.
-2. Copy `.env.example` to `.env`. Fill in `POSTGRES_PASSWORD` and set `JWT_SECRET` to a random value of at least 32 characters.
-3. If you use Docker, run `docker compose up -d db`. If you already run PostgreSQL locally, set the database connection values in `.env` to match it.
-4. Run `npm run migrate` to create the tables, then `npm run dev` to start Express. Open `http://localhost:3001/api/health` to check that the server responds.
-
-See the [demo database setup](src/database/seeds/README.md) for sample data and sign-in accounts.
+Follow the [local setup guide](../README.md#start-from-a-clean-clone) to configure the environment, start PostgreSQL, apply migrations, and load the sample data. See the [v2 ERD](../docs/ERD.md) for the schema and the [seed guide](src/database/seeds/README.md) for local sign-in accounts.
 
 Login sets the HTTP-only `partline_session` cookie. Use a cookie jar and send `X-CSRF-Protection: 1` on write requests when testing the API from a command-line client. The Vite development proxy and the live frontend's API client handle this for browser requests. See the [authentication contract](../docs/API.md#2-authentication-and-authorization).
 
@@ -25,4 +18,4 @@ Shared TypeScript types live in `src/types`, while database migrations and seed 
 
 When a request fails, [`src/middleware/error.middleware.ts`](src/middleware/error.middleware.ts) turns the error into a JSON response the frontend can display. The [API guide](../docs/API.md) lists the routes and response formats.
 
-Run `npm run build` to check the TypeScript code. Run `npm test` with `RUN_DB_TESTS=1` and a local PostgreSQL connection to also run the database tests, such as the [checkout test](test/checkout.db.test.mjs). Each run migrates its own temporary schema and drops it afterwards, so your data is not touched; the database user needs permission to create schemas. Without `RUN_DB_TESTS=1` those tests are skipped.
+Run `npm run build` to check the TypeScript code. Run `npm test` with `RUN_DB_TESTS=1` and a local PostgreSQL connection to include the [order fulfillment tests](test/order-fulfillment.db.test.mjs). They cover order visibility, status transitions, concurrent cancellation, and transaction rollback. Each run migrates and drops its own temporary schema. The database user needs permission to create schemas.

@@ -70,12 +70,18 @@ The platform simplifies finding spare parts by providing product search, vehicle
 - FR-09: Product image uploads.
 - FR-10: Vehicle compatibility management.
 - FR-11: Product catalog, search and filtering.
-- FR-12: Shopping cart management.
-- FR-13: Cash-on-delivery checkout.
+- FR-12: Browser-local cart management using React Context and `localStorage` (CPM-14 revision).
+- FR-13: Authenticated customer checkout with server-side validation and cash on delivery.
 - FR-14: Multi-seller order management.
 - FR-15: Inventory and stock validation.
 - FR-16: Customer order history and tracking.
 - FR-17: Administrator and seller dashboards.
+
+### Cart and checkout scope (CPM-14 revision)
+
+- React Context manages the cart. `localStorage` persists product IDs, quantities, and last-seen prices per browser and storefront origin. A signed-in customer has a separate local cart keyed by user ID. On login, guest items merge into that customer's cart. The [10-table schema](ERD.md) has no `carts` or `cart_items` tables, and there are no cart API endpoints.
+- Guests can browse and build a cart. Only an authenticated, active customer can submit checkout through `POST /api/orders`. The browser fetches current listing information for review. The [checkout API](API.md#post-orders) validates the delivery details, requested quantities, listing and seller eligibility, current stock, and any expected prices.
+- The server uses database prices to calculate totals and saves the order, each seller's portion, the historical item details, and the stock deductions in a transaction. A failed checkout keeps the cart. A confirmed order clears it.
 
 ## 6. Non-Functional Requirements
 
@@ -126,6 +132,12 @@ The platform simplifies finding spare parts by providing product search, vehicle
 
 ## 9. Out-of-Scope Features
 
+### MVP limitations
+
+- Cart persistence is limited to the current browser profile and storefront origin. Clearing browser data removes the cart. Signing in from another browser or device does not bring it over.
+- Checkout has no durable server-side idempotency. The UI prevents repeat clicks while a submission is pending. If the outcome is uncertain, customers should check order history before resubmitting.
+- Cash on delivery is the only payment method. The app records order and fulfillment status and does not process payments online.
+
 The following features will not be implemented during the initial release:
 
 - Online payment gateways.
@@ -165,14 +177,14 @@ Product catalog, filtering, shopping cart, checkout, order management, dashboard
 ## 11. Final Deliverables
 
 - Project requirements document.
-- Entity Relationship Diagram (ERD).
+- [PostgreSQL v2 entity relationship diagram](ERD.md).
 - Database migrations and seeders.
 - Functional REST API.
 - Responsive React frontend.
 - GitHub repository.
 - Organized Jira project and sprint board.
-- API documentation.
-- Project README.
+- [REST API contract](API.md).
+- [Project README and local setup](../README.md).
 - Final presentation and live demonstration.
 
 ## 12. Project Acceptance
