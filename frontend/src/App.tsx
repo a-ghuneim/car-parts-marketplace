@@ -11,15 +11,17 @@ import Cart from '@/pages/Cart';
 import Categories from '@/pages/Categories';
 import Checkout from '@/pages/Checkout';
 import CreateProduct from '@/pages/CreateProduct';
+import Contact from '@/pages/Contact';
+import HelpCentre from '@/pages/HelpCentre';
 import Login from '@/pages/Login';
 import NotFound from '@/pages/NotFound';
 import OrderDetail from '@/pages/OrderDetail';
 import Orders from '@/pages/Orders';
-import Placeholder from '@/pages/Placeholder';
 import Profile from '@/pages/Profile';
 import ProductDetails from '@/pages/ProductDetails';
 import ReferenceManager from '@/pages/ReferenceManager';
 import Register from '@/pages/Register';
+import Returns from '@/pages/Returns';
 import SellerOrderDetail from '@/pages/SellerOrderDetail';
 import SellerOrders from '@/pages/SellerOrders';
 import SellerProducts from '@/pages/SellerProducts';
@@ -51,9 +53,9 @@ export default function App() {
             <Route path="profile" element={<Profile />} />
             <Route path="login" element={<Login />} />
             <Route path="register" element={<Register />} />
-            <Route path="help" element={<Placeholder title="Help centre" />} />
-            <Route path="returns" element={<Placeholder title="Returns" />} />
-            <Route path="contact" element={<Placeholder title="Contact us" />} />
+            <Route path="help" element={<HelpCentre />} />
+            <Route path="returns" element={<Returns />} />
+            <Route path="contact" element={<Contact />} />
             <Route path="styleguide" element={<Styleguide />} />
             <Route path="*" element={<NotFound />} />
           </Route>
