@@ -21,6 +21,7 @@ interface ProductDetailsData {
   category: { name: string };
   seller: { store_name: string; location: string };
   compatibilities: {
+    id: number;
     car_make: string;
     car_model: string;
     year_from: number;
@@ -76,7 +77,7 @@ export default function ProductDetails() {
                 {item.compatibilities.length > 0 ? (
                   <ul>
                     {item.compatibilities.map((vehicle) => (
-                      <li key={`${vehicle.car_make}-${vehicle.car_model}-${vehicle.year_from}-${vehicle.year_to}`}>
+                      <li key={vehicle.id}>
                         {vehicle.car_make} {vehicle.car_model}, {vehicle.year_from}–{vehicle.year_to}
                       </li>
                     ))}

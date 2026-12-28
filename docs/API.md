@@ -421,6 +421,12 @@ Returns only the seller's own listings, with pagination. Filters: search, catego
 
 No body; returns ProductDetail, including the seller's inactive/archived/removed listing if owned. An ID belonging to another seller returns 404.
 
+Unlike the public detail, the seller's compatibilities include rows whose model or make an admin has since archived. Each row also carries `car_make_id` and `is_active` (false when the model or its make is archived), so the edit form can show archived rows as saved values instead of selectable vehicles:
+
+```json
+{"id": 6, "car_model_id": 4, "car_make_id": 1, "car_make": "Toyota", "car_model": "Corolla", "year_from": 2014, "year_to": 2019, "is_active": true}
+```
+
 ### POST /products
 
 Use multipart/form-data:
@@ -467,6 +473,8 @@ Use multipart/form-data with `data` (a non-empty JSON object containing the fiel
 The `data` object may be empty when replacing only the image. Use the same JPG/JPEG, PNG, WebP and 5 MB image checks as POST. Sellers can edit only their own listings; removed listings are read-only.
 
 When `compatibilities` is included, it replaces the full compatibility list atomically. An empty array removes all compatibilities. When absent, retain the existing list. Thus no dedicated compatibility subresource routes are needed.
+
+The create rules apply to the replacement list, with one exception: a row already saved on the product, with the same model and years, may stay after an admin archives its model or make. New or changed rows require an active model and make. Invalid compatibility returns 400 with messages under `details.compatibilities`, for example "Starting year cannot exceed ending year" or "Each vehicle model and year range can be listed only once"; the saved list is left unchanged.
 
 Archive:
 
