@@ -87,12 +87,14 @@ export async function seed(db: Knex): Promise<void> {
       const vehicle = vehicles[i % vehicles.length];
       const ordered = baskets.flat().filter(([number]) => number === i + 1)
         .reduce((sum, [, qty]) => sum + qty, 0);
+      const partNumber = "DEMO-" + (1001 + i);
       return {
         name: vehicle[1] + " " + part, seller_id: sellers[i % sellers.length].id,
-        category_id: categoryIds.get(category), part_number: "DEMO-" + (1001 + i),
+        category_id: categoryIds.get(category), part_number: partNumber,
         condition: used ? "used" : "new", condition_notes: used ? "Inspected take-off with normal cosmetic wear." : null,
         description: part + " for " + vehicle[0] + " " + vehicle[1] + " (" + vehicle[2] + "â€“" + vehicle[3] + ").",
-        image_url: "/favicon.svg", price: money(cents), stock: (used ? 4 : 24) - ordered, ...timestamps,
+        image_url: `/uploads/demo-products/${partNumber.toLowerCase()}.webp`,
+        price: money(cents), stock: (used ? 4 : 24) - ordered, ...timestamps,
       };
     });
     const ids = await trx("products").insert(products).returning("id");

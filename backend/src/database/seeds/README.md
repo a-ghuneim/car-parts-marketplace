@@ -20,7 +20,7 @@ Use the application's login screen with an email below and the shared password `
 | Approved sellers | `seller1@marketplace.test` through `seller3@marketplace.test` |
 | Customers | `customer1@marketplace.test` through `customer5@marketplace.test` |
 
-The demo has eight categories, three makes and models, 21 compatible listings and five customer orders. New listings start with 24 units and used listings with four. Stored stock reflects the units in the seeded orders. Product images use the local marketplace icon as a placeholder.
+The demo has eight categories, three makes and models, 21 compatible listings and five customer orders. New listings start with 24 units and used listings with four. Stored stock reflects the units in the seeded orders. Each demo listing has a generated illustration of its part. Run `npm run migrate` to add the images to an existing demo catalog without reseeding.
 
 ## Seed only the local administrator
 

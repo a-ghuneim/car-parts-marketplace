@@ -3,7 +3,7 @@ import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import { env } from "./config/env.js";
-import { uploadDirectory } from "./config/uploads.js";
+import { demoProductImageDirectory, uploadDirectory } from "./config/uploads.js";
 import { AppError } from "./errors/AppError.js";
 import { errorHandler } from "./middleware/error.middleware.js";
 import { apiLimiter } from "./middleware/rate-limit.middleware.js";
@@ -49,10 +49,12 @@ app.use("/api/auth", authRoutes);
 app.use("/api/admin", authenticate, requireRole("ADMIN"));
 app.use("/api/seller", authenticate, requireRole("SELLER"));
 
-app.use("/uploads", express.static(uploadDirectory, {
+const productImageOptions: Parameters<typeof express.static>[1] = {
   index: false,
   setHeaders: res => res.setHeader("Cross-Origin-Resource-Policy", "cross-origin"),
-}));
+};
+app.use("/uploads/demo-products", express.static(demoProductImageDirectory, productImageOptions));
+app.use("/uploads", express.static(uploadDirectory, productImageOptions));
 app.use("/api/users", accountRoutes);
 app.use("/api/seller/profile", sellerProfileRoutes);
 app.use("/api/admin/users", adminUsersRoutes);
