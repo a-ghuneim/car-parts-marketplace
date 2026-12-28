@@ -7,6 +7,7 @@ import AdminSellers from '@/pages/AdminSellers';
 import AdminUsers from '@/pages/AdminUsers';
 import Cart from '@/pages/Cart';
 import Categories from '@/pages/Categories';
+import Checkout from '@/pages/Checkout';
 import CreateProduct from '@/pages/CreateProduct';
 import Login from '@/pages/Login';
 import NotFound from '@/pages/NotFound';
@@ -37,6 +38,7 @@ export default function App() {
             <Route path="products/:id" element={<ProductDetails />} />
             <Route path="categories" element={<Categories />} />
             <Route path="cart" element={<Cart />} />
+            <Route path="checkout" element={<Checkout />} />
             <Route path="sell" element={<Store />} />
             <Route path="profile" element={<Profile />} />
             <Route path="login" element={<Login />} />

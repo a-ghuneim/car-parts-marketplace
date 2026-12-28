@@ -5,6 +5,9 @@ import { dashboardPath, landingPath, useSession } from '@/context/Session';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { ApiError } from '@/lib/api';
 
+// Public pages a customer may be sent back to after logging in, such as checkout from the cart.
+const customerReturnPages = ['/checkout'];
+
 export default function Login() {
   usePageTitle('Log in');
   const { login } = useSession();
@@ -25,12 +28,17 @@ export default function Login() {
       const session = await login(email, password);
       const dashboard = dashboardPath(session);
       const requestedPage = location.state?.from;
+      const isCustomerReturnPage = session.user.role === 'CUSTOMER'
+        && typeof requestedPage === 'string'
+        && customerReturnPages.includes(requestedPage);
       // Return to the requested page only if it is part of this user's dashboard.
       if (dashboard && typeof requestedPage === 'string' && (
         requestedPage === dashboard ||
         requestedPage.startsWith(dashboard + '/') ||
         requestedPage.startsWith(dashboard + '?')
       )) {
+        navigate(requestedPage, { replace: true });
+      } else if (isCustomerReturnPage) {
         navigate(requestedPage, { replace: true });
       } else {
         navigate(landingPath(session), { replace: true });
