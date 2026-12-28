@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Outlet } from 'react-router-dom';
+import LogoutButton from '@/components/layout/LogoutButton';
 import PageTransition from '@/components/layout/PageTransition';
 import Sidebar from '@/components/layout/Sidebar';
 import { IconButton } from '@/components/ui';
@@ -51,6 +52,7 @@ export default function DashboardLayout({ navItems, heading, user = { name: 'Gue
             <span className="dash__user-name">{user.name}</span>
             <span className="dash__avatar" aria-hidden="true">{user.name.charAt(0).toUpperCase()}</span>
           </span>
+          <LogoutButton size="sm" />
         </header>
 
         <main id="main" className="dash__content" tabIndex={-1}>

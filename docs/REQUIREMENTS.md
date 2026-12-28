@@ -112,7 +112,7 @@ The platform simplifies finding spare parts by providing product search, vehicle
 | Component | Technology |
 |---|---|
 | Frontend | React, TypeScript, Vite |
-| Styling | Tailwind CSS |
+| Styling | Plain CSS (custom design system with CSS variables) |
 | Backend | Node.js, Express.js, TypeScript |
 | Database | PostgreSQL |
 | Query Builder | Knex.js |

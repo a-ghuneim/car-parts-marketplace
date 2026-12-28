@@ -1,55 +1,139 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Input, Select } from '@/components/ui';
+import { Button, Input, PasswordInput, Select } from '@/components/ui';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { api, ApiError } from '@/lib/api';
 
 export default function Register() {
   usePageTitle('Create account');
-  const [busy, setBusy] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [message, setMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
-    const fields = new FormData(event.currentTarget);
-    const name = String(fields.get('name')).trim();
-    const password = String(fields.get('password'));
-    const invalid: Record<string, string> = {};
-    if (!name) invalid.name = 'Enter your name.';
-    setErrors(invalid);
-    if (Object.keys(invalid).length) return;
+    if (isSubmitting) {
+      return;
+    }
 
-    setBusy(true);
+    const formData = new FormData(event.currentTarget);
+    const name = String(formData.get('name') ?? '').trim();
+
+    // A name made of spaces can pass the browser's required check.
+    if (!name) {
+      setErrors({ name: 'Enter your name.' });
+      return;
+    }
+
+    const phone = String(formData.get('phone') ?? '').trim();
+    const password = String(formData.get('password') ?? '');
+    const confirmPassword = String(formData.get('confirmPassword') ?? '');
+
+    if (password !== confirmPassword) {
+      setErrors({ confirmPassword: 'Passwords do not match.' });
+      return;
+    }
+
+    setErrors({});
+    setIsSubmitting(true);
     try {
-      const result = await api.post<{ message: string }>('/auth/register', {
-        name, password, email: fields.get('email'), role: fields.get('role'),
-        phone: String(fields.get('phone')).trim() || undefined,
+      const response = await api.post<{ message: string }>('/auth/register', {
+        name,
+        email: formData.get('email'),
+        password,
+        confirmPassword,
+        role: formData.get('role'),
+        // JSON leaves out this field when the phone number is blank.
+        phone: phone || undefined,
       });
-      setMessage(result.message);
-    } catch (reason) {
-      if (reason instanceof ApiError) {
-        setErrors(reason.status === 409 ? { email: reason.message } : { form: reason.message, ...reason.fields });
-      } else {
+      setSuccessMessage(response.message);
+    } catch (error) {
+      if (!(error instanceof ApiError)) {
         setErrors({ form: 'Registration failed. Please try again.' });
+      } else if (error.status === 409) {
+        setErrors({ email: error.message });
+      } else {
+        setErrors({ form: error.message, ...error.fields });
       }
     } finally {
-      setBusy(false);
+      setIsSubmitting(false);
     }
   }
 
-  return <div className="container page stack">
-    <h1>Create account</h1>
-    {message ? <section><p role="status">{message}</p><Link to="/login">Log in</Link></section> :
-      <form className="stack" style={{ maxWidth: '28rem' }} onSubmit={submit}>
-        <Input label="Name" name="name" autoComplete="name" maxLength={100} required error={errors.name} />
-        <Input label="Email" type="email" name="email" autoComplete="email" maxLength={255} required error={errors.email} />
-        <Input label="Password" type="password" name="password" autoComplete="new-password" minLength={8} maxLength={128} required hint="Use 8 to 128 characters." error={errors.password} />
-        <Select label="Account type" name="role" required options={[{ value: 'CUSTOMER', label: 'Customer' }, { value: 'SELLER', label: 'Seller' }]} error={errors.role} />
-        <Input label="Phone (optional)" type="tel" name="phone" autoComplete="tel" maxLength={20} error={errors.phone} />
-        {errors.form && <p role="alert">{errors.form}</p>}
-        <Button type="submit" loading={busy}>Create account</Button>
-      </form>}
-  </div>;
+  return (
+    <div className="container page account-page">
+      <section className="panel stack stack--lg">
+        <h1>Create account</h1>
+
+        {successMessage ? (
+          <div className="stack">
+            <p role="status">{successMessage}</p>
+            <Button as={Link} to="/login">Log in</Button>
+          </div>
+        ) : (
+          <form className="stack" onSubmit={handleSubmit}>
+            <Input
+              label="Name"
+              name="name"
+              autoComplete="name"
+              maxLength={100}
+              required
+              error={errors.name}
+            />
+            <Input
+              label="Email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              maxLength={255}
+              required
+              error={errors.email}
+            />
+            <PasswordInput
+              label="Password"
+              name="password"
+              autoComplete="new-password"
+              minLength={8}
+              maxLength={128}
+              required
+              hint="Use 8 to 128 characters."
+              error={errors.password}
+            />
+            <PasswordInput
+              label="Confirm password"
+              name="confirmPassword"
+              autoComplete="new-password"
+              minLength={8}
+              maxLength={128}
+              required
+              error={errors.confirmPassword}
+            />
+            <Select
+              label="Account type"
+              name="role"
+              required
+              options={[
+                { value: 'CUSTOMER', label: 'Customer' },
+                { value: 'SELLER', label: 'Seller' },
+              ]}
+              error={errors.role}
+            />
+            <Input
+              label="Phone (optional)"
+              name="phone"
+              type="tel"
+              autoComplete="tel"
+              maxLength={20}
+              error={errors.phone}
+            />
+
+            {errors.form && <p className="form-message" role="alert">{errors.form}</p>}
+            <Button type="submit" loading={isSubmitting}>
+              Create account
+            </Button>
+          </form>
+        )}
+      </section>
+    </div>
+  );
 }

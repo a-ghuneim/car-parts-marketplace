@@ -32,7 +32,10 @@
   --danger-strong: #8f1b15;
   --danger-tint: #fbe9e6;
   --success: #1f7a4d;
+  --success-strong: #1b603e;
   --success-tint: #e0f1e8;
+  --warning-strong: #6b4b19;
+  --warning-tint: #f8edd4;
 
   /* These change with the surface they sit on, see .on-brand, .on-ink and .on-surface in base.css */
   --focus: var(--ink);
@@ -77,6 +80,13 @@
   --sidebar-rail: 90px;
   --container: 1344px;
   --gutter: clamp(20px, 4vw, 56px);
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --section-gap: clamp(1.25rem, 2.5vw, 2rem);
+  --panel-padding: clamp(1rem, 2vw, 1.75rem);
 
   /* Motion */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);

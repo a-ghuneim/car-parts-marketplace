@@ -6,12 +6,12 @@ interface PlaceholderProps {
 }
 
 /** Stand-in for pages other tasks will build. */
-export default function Placeholder({ title, note = 'This page will be built in a later task.' }: PlaceholderProps) {
+export default function Placeholder({ title, note = 'This page is coming soon.' }: PlaceholderProps) {
   usePageTitle(title);
   return (
-    <div className="container page stack">
+    <div className="container page stack stack--lg">
       <h1>{title}</h1>
-      <p className="lead">{note}</p>
+      <div className="panel form-panel"><p>{note}</p></div>
     </div>
   );
 }

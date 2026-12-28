@@ -8,20 +8,28 @@ export const mainNav: MainNavItem[] = [
   { to: '/sell', label: 'Sell' },
 ];
 
+export const accountNav = [
+  { to: '/orders', label: 'My orders', customerOnly: true },
+  { to: '/profile', label: 'Profile' },
+];
+
 export const sellerNav: SidebarItem[] = [
   { to: '/dashboard', label: 'Overview', icon: 'grid', end: true },
-  { to: '/dashboard/listings', label: 'My listings', icon: 'box' },
+  { to: '/dashboard/listings', label: 'My listings', icon: 'box', end: true },
+  { to: '/dashboard/listings/new', label: 'Create product', icon: 'box' },
   { to: '/dashboard/orders', label: 'Orders', icon: 'receipt' },
-  { to: '/dashboard/messages', label: 'Messages', icon: 'chat' },
   { to: '/dashboard/settings', label: 'Settings', icon: 'settings' },
 ];
 
 export const adminNav: SidebarItem[] = [
   { to: '/admin', label: 'Overview', icon: 'grid', end: true },
+  { to: '/admin/users', label: 'Users', icon: 'users' },
+  { to: '/admin/sellers', label: 'Seller applications', icon: 'grid' },
   { to: '/admin/products', label: 'Products', icon: 'box' },
   { to: '/admin/categories', label: 'Categories', icon: 'tag' },
+  { to: '/admin/car-makes', label: 'Manufacturers', icon: 'grid' },
+  { to: '/admin/car-models', label: 'Vehicle models', icon: 'grid' },
   { to: '/admin/orders', label: 'Orders', icon: 'receipt' },
-  { to: '/admin/users', label: 'Users', icon: 'users' },
 ];
 
 export const footerColumns: FooterColumn[] = [
@@ -30,7 +38,7 @@ export const footerColumns: FooterColumn[] = [
     links: [
       { to: '/shop', label: 'All parts' },
       { to: '/categories', label: 'Categories' },
-      { to: '/shop?condition=used', label: 'Used parts' },
+      { to: '/shop?condition=USED', label: 'Used parts' },
     ],
   },
   {

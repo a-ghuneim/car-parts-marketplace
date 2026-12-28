@@ -2,7 +2,7 @@ import { AnimatePresence, m, useMotionValueEvent, useScroll } from 'motion/react
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Button, Icon } from '@/components/ui';
-import { mainNav } from '@/config/navigation';
+import { accountNav, mainNav } from '@/config/navigation';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useModalFocus } from '@/hooks/useModalFocus';
 import { cx } from '@/lib/cx';
@@ -10,6 +10,7 @@ import { springPanel } from '@/lib/motion';
 import { dashboardPath, useSession } from '@/context/Session';
 import Brand from './Brand';
 import CategoryMenu from './CategoryMenu';
+import LogoutButton from './LogoutButton';
 import MobileMenu from './MobileMenu';
 import NutRail from './NutRail';
 import SearchForm from './SearchForm';
@@ -24,9 +25,12 @@ interface NavbarProps {
 }
 
 export default function Navbar({ cartCount = 0 }: NavbarProps) {
-  const { state, logout } = useSession();
+  const { state } = useSession();
   const user = state.data?.user;
   const dashboard = dashboardPath(state.data);
+  const accountLinks = user
+    ? accountNav.filter((link) => !link.customerOnly || user.role === 'CUSTOMER')
+    : [];
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [tuckedAway, setTuckedAway] = useState(false);
@@ -104,9 +108,17 @@ export default function Navbar({ cartCount = 0 }: NavbarProps) {
 
         <div className="navbar__account">
           {user ? (
-            <>{dashboard && <Link to={dashboard} className="navbar__link" data-rail>
-              <Icon name="user" size={18} /> {user.name}
-            </Link>}<Button variant="dark" size="sm" onClick={logout}>Log out</Button></>
+            <>
+              {dashboard && (
+                <Link to={dashboard} className="navbar__link" data-rail>
+                  <Icon name="user" size={18} /> {user.name}
+                </Link>
+              )}
+              {accountLinks.map((link) => (
+                <NavLink key={link.to} to={link.to} className="navbar__link" data-rail>{link.label}</NavLink>
+              ))}
+              <LogoutButton variant="dark" size="sm" />
+            </>
           ) : (
             <>
               <NavLink to="/login" className="navbar__link" data-rail>Log in</NavLink>
@@ -135,7 +147,9 @@ export default function Navbar({ cartCount = 0 }: NavbarProps) {
       </div>
 
       <AnimatePresence>{categoriesOpen && <CategoryMenu key="categories" />}</AnimatePresence>
-      <AnimatePresence>{showMenu && <MobileMenu key="menu" onNavigate={closeMenu} />}</AnimatePresence>
+      <AnimatePresence>
+        {showMenu && <MobileMenu key="menu" accountLinks={accountLinks} onNavigate={closeMenu} />}
+      </AnimatePresence>
     </m.header>
   );
 }

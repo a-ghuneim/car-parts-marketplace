@@ -2,7 +2,7 @@ import { AnimatePresence, m } from 'motion/react';
 import { useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import PartGlyph from '@/components/illustrations/PartGlyph';
-import { Button, DataState } from '@/components/ui';
+import { Button, DataState, Icon } from '@/components/ui';
 import { useCategories } from '@/context/CategoriesContext';
 import { easeOut } from '@/lib/motion';
 import { categoryUrl } from '@/services/catalog';
@@ -15,8 +15,8 @@ export default function PartsCabinet() {
   return (
     <section className="container cabinet-section">
       <div className="cabinet-section__intro">
-        <h2>Pull open a drawer</h2>
-        <p className="lead">Parts are sorted by where they sit on the car. Open a drawer, then pick up the part you need.</p>
+        <h2>Browse by category</h2>
+        <p className="lead">Find parts by where they fit on the car.</p>
         <Button as={Link} to="/categories" variant="secondary">See all categories</Button>
       </div>
 
@@ -33,9 +33,9 @@ export default function PartsCabinet() {
   );
 }
 
-/** One drawer is open at a time, starting with the first */
+/** Only categories with subcategories need an expandable drawer. */
 function Cabinet({ categories }: { categories: Category[] }) {
-  const [openId, setOpenId] = useState(categories[0]?.id ?? null);
+  const [openId, setOpenId] = useState(categories.find((category) => category.subcategories.length > 0)?.id ?? null);
 
   return (
     <ul className="cabinet">
@@ -59,6 +59,20 @@ interface DrawerProps {
 
 function Drawer({ category, open, onToggle }: DrawerProps) {
   const trayId = `drawer-${category.id}`;
+
+  if (category.subcategories.length === 0) {
+    return (
+      <li className="drawer">
+        <h3 className="drawer__heading">
+          <Link to={categoryUrl(category.slug)} className="drawer__front drawer__front--link">
+            <span className="drawer__label">{category.name}</span>
+            <Icon name="chevronDown" className="drawer__arrow" aria-hidden="true" />
+          </Link>
+        </h3>
+      </li>
+    );
+  }
+
   return (
     <li className="drawer">
       <h3 className="drawer__heading">
@@ -68,7 +82,6 @@ function Drawer({ category, open, onToggle }: DrawerProps) {
         </button>
       </h3>
 
-      {/* The tray sits above the front, so opening pushes the front towards you */}
       <AnimatePresence initial={false}>
         {open && (
           <m.div
@@ -79,25 +92,19 @@ function Drawer({ category, open, onToggle }: DrawerProps) {
             exit={{ height: 0 }}
             transition={{ duration: 0.5, ease: easeOut }}
           >
-            {category.subcategories.length > 0 ? (
-              <ul className="drawer__foam">
-                {category.subcategories.map((sub) => (
-                  <li key={sub.id}>
-                    <Link to={categoryUrl(category.slug, sub.slug)} className="foam-part">
-                      <span className="foam-part__cutout">
-                        <PartGlyph name={sub.icon} />
-                        <PartGlyph name={sub.icon} className="foam-part__metal" />
-                      </span>
-                      {sub.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="drawer__empty">
-                This drawer has no sections yet. <Link to={categoryUrl(category.slug)}>See everything in {category.name}</Link>
-              </p>
-            )}
+            <ul className="drawer__foam">
+              {category.subcategories.map((sub) => (
+                <li key={sub.id}>
+                  <Link to={categoryUrl(category.slug, sub.slug)} className="foam-part">
+                    <span className="foam-part__cutout">
+                      <PartGlyph name={sub.icon} />
+                      <PartGlyph name={sub.icon} className="foam-part__metal" />
+                    </span>
+                    {sub.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </m.div>
         )}
       </AnimatePresence>

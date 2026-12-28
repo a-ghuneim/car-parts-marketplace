@@ -10,8 +10,11 @@ export default function PageTransition({ children }: { children: ReactNode }) {
   const firstPage = useRef(true);
 
   useEffect(() => {
-    if (firstPage.current) firstPage.current = false;
-    else window.scrollTo(0, 0);
+    if (firstPage.current) {
+      firstPage.current = false;
+    } else {
+      window.scrollTo(0, 0);
+    }
   }, [pathname]);
 
   return (
@@ -21,7 +24,12 @@ export default function PageTransition({ children }: { children: ReactNode }) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.34, ease: easeOut }}
     >
-      <Suspense fallback={<div className="page-loader" role="status"><NutSpinner size={44} /><span className="visually-hidden">Loading page</span></div>}>
+      <Suspense fallback={(
+        <div className="page-loader" role="status">
+          <NutSpinner size={44} />
+          <span className="visually-hidden">Loading page</span>
+        </div>
+      )}>
         {children}
       </Suspense>
     </m.div>

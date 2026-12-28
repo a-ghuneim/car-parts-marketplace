@@ -12,8 +12,8 @@ This document is the shared agreement between frontend and backend developers. I
 
 | Item | Convention |
 |---|---|
-| Base URL | `http://localhost:3000/api` (example; use the actual configured backend port) |
-| Frontend configuration | `VITE_API_BASE_URL`, including `/api` |
+| Base URL | `http://localhost:3001/api` for local development |
+| Frontend configuration | `VITE_API_URL`, including `/api`. Defaults to `/api` |
 | Request and response format | JSON, except multipart product-image uploads |
 | Field naming | snake_case |
 | Identifiers | Positive integer IDs |
@@ -23,7 +23,7 @@ This document is the shared agreement between frontend and backend developers. I
 | Enumerations | Uppercase strings |
 | Nullable fields | Return `null` when absent |
 | Pagination | `page=1&limit=20`; limit 1–100; stable order with ID as tie-breaker |
-| Authentication | JWT via `Authorization: Bearer <access_token>` |
+| Authentication | JWT in the HTTP-only `partline_session` cookie |
 | Cart | React Context + localStorage; no server cart or cart endpoints |
 | Payment | Cash on delivery (COD) only |
 | API validation | Zod on backend; frontend validation is for user experience only |
@@ -97,14 +97,16 @@ Any other errors must use the same JSON envelope. The frontend branches on HTTP 
 ## 2. Authentication and authorization
 
 - Public routes do not require a JWT.
-- Protected routes require a valid signed, unexpired JWT. Suggested access-token lifetime: 1 hour; no refresh-token feature for MVP.
+- Protected routes require a valid, unexpired JWT in `partline_session`. Login sets a one-hour, HTTP-only cookie with `SameSite=Lax` and `Path=/api`. In production the cookie also has `Secure` and requires HTTPS.
+- Send `X-CSRF-Protection: 1` with requests that change state, including registration, login, logout, and multipart uploads. Requests without it receive `403 CSRF_REQUIRED`.
+- The browser client sends requests with credentials. If the frontend and API use different origins on the same site, include the exact frontend origin in `CORS_ALLOWED_ORIGINS`.
 - Verify the token and load the current database user on protected requests. Enforce current role and ACTIVE account status; do not rely solely on old JWT claims.
 - Only CUSTOMER and SELLER roles may register. ADMIN accounts are seeded, not publicly registered.
 - A pending or rejected seller can log in and manage their own personal/store profile, but cannot publish or manage listings or fulfill orders. Selling routes require an active user and APPROVED seller profile.
 - Product owner means `products.seller_id` matches the authenticated seller profile ID. Order owner means `orders.customer_id` matches the current user ID. Seller order owner means `seller_orders.seller_id` matches the current seller profile ID.
 - Use password hashing with Argon2id. Never return passwords or password_hash.
 - Frontend route guards are for UI convenience; the backend must enforce every permission.
-- Logout clears the access token and authentication state client-side. With stateless access tokens, logout does not revoke a copied token before expiration. No logout endpoint or refresh session is required for this MVP.
+- `POST /auth/logout` clears the browser's session cookie. The JWT remains valid until it expires if a separate client already holds a copy.
 
 | Access label | Meaning |
 |---|---|
@@ -119,7 +121,7 @@ Example protected request:
 
 ```http
 GET /api/auth/me HTTP/1.1
-Authorization: Bearer <access_token>
+Cookie: partline_session=<signed-jwt>
 ```
 
 ## 3. Endpoint overview
@@ -131,6 +133,7 @@ Routes below are relative to `/api`. Request bodies and response data follow in 
 | GET | /health | Public | 200 |
 | POST | /auth/register | Public | 201 |
 | POST | /auth/login | Public | 200 |
+| POST | /auth/logout | Public | 204 |
 | GET | /auth/me | Authenticated | 200 |
 | PATCH | /users/me | Authenticated | 200 |
 | GET | /seller/profile | Seller | 200 |
@@ -222,12 +225,10 @@ Request:
 {"email": "omar@example.com", "password": "ExamplePassword123!"}
 ```
 
-200 response data:
+The 200 response sets the `partline_session` cookie and returns the session details.
 
 ```json
 {
-  "access_token": "<signed-jwt>",
-  "token_type": "Bearer",
   "expires_in": 3600,
   "user": {
     "id": 7,
@@ -242,6 +243,10 @@ Request:
 ```
 
 `seller_profile` is the SellerProfile object below or null if not created or not a seller. Use a generic 401 INVALID_CREDENTIALS for an incorrect email/password combination. Reject suspended users. Return the user's role and seller approval state so frontend can route correctly.
+
+### POST /auth/logout
+
+Send `X-CSRF-Protection: 1`. Returns `204 No Content` and expires the session cookie. Repeat requests succeed after the cookie has been cleared.
 
 ### GET /auth/me
 
@@ -416,6 +421,12 @@ Returns only the seller's own listings, with pagination. Filters: search, catego
 
 No body; returns ProductDetail, including the seller's inactive/archived/removed listing if owned. An ID belonging to another seller returns 404.
 
+Unlike the public detail, the seller's compatibilities include rows whose model or make an admin has since archived. Each row also carries `car_make_id` and `is_active` (false when the model or its make is archived), so the edit form can show archived rows as saved values instead of selectable vehicles:
+
+```json
+{"id": 6, "car_model_id": 4, "car_make_id": 1, "car_make": "Toyota", "car_model": "Corolla", "year_from": 2014, "year_to": 2019, "is_active": true}
+```
+
 ### POST /products
 
 Use multipart/form-data:
@@ -441,15 +452,15 @@ Example value of the data field:
 }
 ```
 
-Required: name (max 200), nonblank description, active category_id, condition (NEW/USED), positive DECIMAL(10,2) price, stock (nonnegative integer), image. part_number is optional (max 100). USED requires nonblank condition_notes and a real photo of that specific part showing its condition; NEW notes may be null. compatibilities optional (default empty array); validate active car_model_id, active make, no duplicate model/year ranges, and 1900 <= year_from <= year_to <= 32767. For reasonable UI defaults, restrict year selections to actual vehicle production years.
+Required: name (max 200), nonblank description, active category_id, condition (NEW/USED), positive DECIMAL(10,2) price, stock (nonnegative integer), image. part_number is optional (max 100). USED requires nonblank condition_notes and a seller-provided photo of that part showing its condition; NEW notes may be null. compatibilities optional (default empty array); validate active car_model_id, active make, no duplicate model/year ranges, and 1900 <= year_from <= year_to <= 32767. For reasonable UI defaults, restrict year selections to actual vehicle production years.
 
-Recommended upload constraints: JPG/JPEG, PNG, WebP; maximum 5 MB per file. Validate actual file content, generate safe filenames, and serve from the configured uploads/static directory. Seller uploads a real photo; the backend can validate the file, not guarantee photo authenticity. Do not accept arbitrary client image_url or seller_id.
+Accept JPG/JPEG, PNG, and WebP up to 5 MB. Validate both the declared media type and actual image content, generate safe filenames, and serve from the configured uploads/static directory. The seller must provide a photo of the actual part; file checks cannot guarantee photo authenticity. Do not accept arbitrary client image_url or seller_id.
 
 201 response data: created ProductDetail. Server sets ACTIVE initial status and seller_id from the authenticated seller profile. Creating a listing and its compatibility rows should be atomic; clean up orphan uploads on failure.
 
 ### PATCH /products/:id
 
-JSON body for edits without a new image:
+Use multipart/form-data with `data` (a non-empty JSON object containing the fields to change) and optional `image` (one replacement photo). Without an image, preserve the current image. Apply the create validation rules to the merged product; USED products require nonblank condition_notes and an image. When changing a NEW listing to USED, include a replacement image of the part.
 
 ```json
 {
@@ -459,9 +470,11 @@ JSON body for edits without a new image:
 }
 ```
 
-Accept a non-empty subset of the create data fields. The same validation applies to the effective merged product; a change to USED requires notes and the seller must provide a real product photograph. For image replacement use multipart/form-data with `data` (JSON object, possibly empty) and `image` (new file). Preserve the previous image when none is supplied.
+The `data` object may be empty when replacing only the image. Use the same JPG/JPEG, PNG, WebP and 5 MB image checks as POST. Sellers can edit only their own listings; removed listings are read-only.
 
 When `compatibilities` is included, it replaces the full compatibility list atomically. An empty array removes all compatibilities. When absent, retain the existing list. Thus no dedicated compatibility subresource routes are needed.
+
+The create rules apply to the replacement list, with one exception: a row already saved on the product, with the same model and years, may stay after an admin archives its model or make. New or changed rows require an active model and make. Invalid compatibility returns 400 with messages under `details.compatibilities`, for example "Starting year cannot exceed ending year" or "Each vehicle model and year range can be listed only once"; the saved list is left unchanged.
 
 Archive:
 
@@ -486,6 +499,8 @@ Sellers may change ACTIVE <-> ARCHIVED only. An admin-REMOVED product is read-on
 Use React Context as the state source and localStorage to persist product_id and quantity; display information may be cached but is never authoritative. Guest cart uses its own storage key; signed-in customer carts use separate user-ID-scoped keys. On customer login, merge guest and existing customer lines by product_id, clear the guest cart only after successful persistence, and flag excessive quantities for review. Do not expose a different signed-in user's cart after logout or account switching. When a seller/admin logs in, do not expose a customer cart. Invalid or corrupted localStorage must be handled without crashing.
 
 Fetch current details via GET /products/:id when opening cart/checkout; a 404 means unavailable, and zero stock means not purchasable. Show estimates grouped by seller, flag changed prices/stock, and never put recipient addresses, payment info or authentication secrets into cart storage. No cross-device cart synchronization.
+
+Each stored cart line is `{"product_id": 5, "quantity": 2, "seen_price": "45.00"}`. `seen_price` is the unit price last shown to the shopper (on the product page, or when they accept a change in the cart); the cart compares it with the current price to flag a change. It is display data only. Cart totals use current prices, leave out unavailable, out-of-stock and over-stock lines, and are labelled as estimates; the server's checkout total is authoritative.
 
 ### POST /orders
 
@@ -577,6 +592,13 @@ Backend flow:
 
 payable_amount is derived from non-CANCELLED seller subtotals. Original total_amount and seller subtotals remain unchanged. No payment gateway, shipping fees or tax calculation in the MVP.
 
+Implementation notes (CPM-51):
+- The transaction locks the customer's user row (shared), then the product rows in ascending ID order (`FOR UPDATE`), then the categories, seller profiles and seller users (shared, in ID order). Admin updates to those rows wait for the order to commit, and checkouts that share products queue instead of deadlocking.
+- Conflicts are checked in this order: PRODUCT_UNAVAILABLE, then INSUFFICIENT_STOCK, then PRICE_CHANGED. Each 409 lists every affected line.
+- In PRICE_CHANGED details, `expected_unit_price` is null for a line sent without one.
+- Money is computed in exact integer cents from the database NUMERIC values. A total above 9,999,999,999.99 (the NUMERIC(12,2) limit) returns 400.
+- A customer whose account is no longer active receives 403. `notes` that are blank are stored as null.
+
 #### Price change conflict
 
 409 response example (if product 5 changed from $45 to $50):
@@ -648,12 +670,14 @@ Customer only. No body. Query: page, limit. Return customer-owned orders, newest
     "payable_amount": "155.00",
     "payment_method": "COD",
     "seller_orders": [
-      {"id": 201, "seller": {"id": 3, "store_name": "City Auto Parts"}, "subtotal": "90.00", "status": "PENDING"},
-      {"id": 202, "seller": {"id": 9, "store_name": "Auto Spares"}, "subtotal": "65.00", "status": "PENDING"}
+      {"id": 201, "seller": {"id": 3, "store_name": "City Auto Parts"}, "subtotal": "90.00", "status": "PENDING", "item_count": 2},
+      {"id": 202, "seller": {"id": 9, "store_name": "Auto Spares"}, "subtotal": "65.00", "status": "PENDING", "item_count": 1}
     ]
   }
 ]
 ```
+
+`item_count` is the number of units in that seller's part of the order (the sum of its item quantities). Orders placed at the same moment are ordered by ID, newest first, so pages never overlap. `payable_amount` leaves out cancelled seller orders, like CustomerOrderDetail.
 
 ### GET /orders/:id
 
@@ -716,6 +740,8 @@ Request:
 | CANCELLED | None |
 
 A request to set the existing status returns the existing order unchanged (no side effects). Other invalid transitions return 409 INVALID_STATUS_TRANSITION. Cancellation before shipment must lock the seller order, restore all corresponding product quantities exactly once, and set CANCELLED in the same transaction. Seller order status changes never modify other sellers' portions. Admins use the separate admin route in section 10.
+
+If restoring stock would exceed a listing's stock limit, cancellation returns 409 STOCK_LIMIT_EXCEEDED and leaves the order and stock unchanged. Lower the listing's stock and retry.
 
 ## 10. Admin management (CPM-32–36, 55, 58)
 
@@ -850,7 +876,7 @@ Response data definitions: user_count all users; seller_count all SELLER account
 
 ### Frontend developers
 
-- [ ] Use one API client with the configured base URL and Bearer token.
+- [ ] Use one API client with the configured base URL, credentials, and CSRF header for writes.
 - [ ] Define TypeScript types for response envelopes and the shared objects in this document.
 - [ ] Handle loading, empty results, validation errors, 401/403, 404, 409 and network failures.
 - [ ] Use React Context + localStorage for the cart; separate guest/user keys.
