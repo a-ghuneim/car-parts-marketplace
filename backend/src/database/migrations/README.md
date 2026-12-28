@@ -4,6 +4,8 @@ Run `npm run migrate:make -- create_resource` to add a migration.
 
 ## Schema (approved 10-table ERD)
 
+See the [PostgreSQL v2 ERD](../../../../docs/ERD.md) for columns, keys, and relationships.
+
 Migrations run in filename order, which follows foreign-key dependencies:
 
 | # | Migration | Depends on |
@@ -20,6 +22,7 @@ Migrations run in filename order, which follows foreign-key dependencies:
 | 09 | `seller_orders` | orders, seller_profiles |
 | 10 | `order_items` | seller_orders, products |
 | 11 | v2 constraints and seller/status index | existing marketplace tables |
+| 12 | demo product image backfill | products, seller_profiles, users |
 
 The schema has no `carts` / `cart_items` tables.
 
