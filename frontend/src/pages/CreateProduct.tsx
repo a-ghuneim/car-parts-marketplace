@@ -4,7 +4,7 @@ import { Button, DataState, Input, Select, Skeleton, Textarea } from '@/componen
 import ReferenceSelect from '@/components/ui/ReferenceSelect';
 import { useAsync } from '@/hooks/useAsync';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { money } from '@/lib/format';
 import './create-product.css';
 
@@ -18,25 +18,66 @@ interface ProductDetails {
   part_number: string | null;
   condition: string;
   condition_notes: string | null;
+  status: string;
   category: { id: number; name: string };
   price: string;
   stock: number;
   image_url: string;
-  compatibilities: {
-    car_model_id: number;
-    car_make_id: number;
-    year_from: number;
-    year_to: number;
-  }[];
+  compatibilities: SavedCompatibility[];
 }
 
-function VehicleCompatibility({
-  onRemove,
-  initialValue,
-}: {
+interface SavedCompatibility {
+  car_model_id: number;
+  car_make_id: number;
+  car_make: string;
+  car_model: string;
+  year_from: number;
+  year_to: number;
+  /** False when an admin has archived the model or its manufacturer since it was saved */
+  is_active: boolean;
+}
+
+interface CompatibilityInput {
+  car_model_id: number;
+  year_from: number;
+  year_to: number;
+}
+
+interface VehicleCompatibilityProps {
+  position: number;
   onRemove: () => void;
-  initialValue?: ProductDetails['compatibilities'][number];
-}) {
+  initialValue?: SavedCompatibility;
+}
+
+function VehicleCompatibility({ position, onRemove, initialValue }: VehicleCompatibilityProps) {
+  if (initialValue && !initialValue.is_active) {
+    return <ArchivedVehicle position={position} onRemove={onRemove} vehicle={initialValue} />;
+  }
+  return <EditableVehicle position={position} onRemove={onRemove} initialValue={initialValue} />;
+}
+
+function ArchivedVehicle({ position, onRemove, vehicle }: VehicleCompatibilityProps & { vehicle: SavedCompatibility }) {
+  return (
+    <fieldset className="compatibility-fieldset">
+      <legend>Vehicle {position}</legend>
+      <p>
+        <strong>{vehicle.car_make} {vehicle.car_model}</strong>, {vehicle.year_from}–{vehicle.year_to}
+      </p>
+      <p className="compatibility-fieldset__note">
+        This vehicle is no longer offered in the catalog. You can keep this saved range or remove it.
+      </p>
+      {/* An archived vehicle cannot be chosen in the selects, so submit the saved values unchanged. */}
+      <input type="hidden" name="model" value={vehicle.car_model_id} />
+      <input type="hidden" name="from" value={vehicle.year_from} />
+      <input type="hidden" name="to" value={vehicle.year_to} />
+      <div className="row">
+        <Button size="sm" variant="ghost" onClick={onRemove}>Remove vehicle {position}</Button>
+      </div>
+    </fieldset>
+  );
+}
+
+function EditableVehicle({ position, onRemove, initialValue }: VehicleCompatibilityProps) {
   const [makeId, setMakeId] = useState(initialValue ? String(initialValue.car_make_id) : '');
   const [modelId, setModelId] = useState(initialValue ? String(initialValue.car_model_id) : '');
   const modelsPath = makeId ? `/car-makes/${makeId}/models` : '';
@@ -44,7 +85,7 @@ function VehicleCompatibility({
 
   return (
     <fieldset className="compatibility-fieldset">
-      <legend>Vehicle compatibility</legend>
+      <legend>Vehicle {position}</legend>
       <div className="form-grid">
         <ReferenceSelect
           label="Make"
@@ -69,11 +110,42 @@ function VehicleCompatibility({
         <Input label="Year from" type="number" name="from" min={1900} max={latestYear} defaultValue={initialValue?.year_from} required />
         <Input label="Year to" type="number" name="to" min={1900} max={latestYear} defaultValue={initialValue?.year_to} required />
         <div className="form-grid__wide row">
-          <Button size="sm" variant="ghost" onClick={onRemove}>Remove vehicle</Button>
+          <Button size="sm" variant="ghost" onClick={onRemove}>Remove vehicle {position}</Button>
         </div>
       </div>
     </fieldset>
   );
+}
+
+/** Returns a message for the first invalid vehicle row, or an empty string when all rows are valid. */
+function findCompatibilityError(compatibilities: CompatibilityInput[]) {
+  const seenRanges = new Set<string>();
+  for (const [index, vehicle] of compatibilities.entries()) {
+    const position = index + 1;
+    if (vehicle.year_from > vehicle.year_to) {
+      return `Vehicle ${position}: the starting year cannot be later than the ending year.`;
+    }
+
+    const range = `${vehicle.car_model_id}/${vehicle.year_from}/${vehicle.year_to}`;
+    if (seenRanges.has(range)) {
+      return `Vehicle ${position} repeats another vehicle with the same model and years. Remove one of them.`;
+    }
+    seenRanges.add(range);
+  }
+  return '';
+}
+
+function describeSaveError(error: unknown) {
+  if (!(error instanceof Error)) {
+    return 'The product could not be saved.';
+  }
+  if (error instanceof ApiError) {
+    const fieldMessages = Object.values(error.fields);
+    if (fieldMessages.length > 0) {
+      return `${error.message}: ${fieldMessages.join('; ')}.`;
+    }
+  }
+  return error.message;
 }
 
 export default function CreateProduct() {
@@ -109,6 +181,7 @@ export default function CreateProduct() {
 
 function ProductForm({ product }: { product: ProductDetails | null }) {
   const isEditing = product !== null;
+  const [categoryId, setCategoryId] = useState(product ? String(product.category.id) : '');
   const [isUsed, setIsUsed] = useState(product?.condition === 'USED');
   const [price, setPrice] = useState(product?.price ?? '');
   const [vehicleRowIds, setVehicleRowIds] = useState<number[]>(
@@ -119,6 +192,7 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
   const [previewUrl, setPreviewUrl] = useState('');
   const [message, setMessage] = useState('');
   const [messageRole, setMessageRole] = useState<'status' | 'alert'>('alert');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isSaving, setIsSaving] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
   const apiOrigin = new URL(import.meta.env.VITE_API_URL ?? '/api', window.location.origin).origin;
@@ -155,6 +229,18 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
     setMessage('');
   }
 
+  function clearFieldError(field: string) {
+    setFieldErrors((errors) => {
+      if (!(field in errors)) {
+        return errors;
+      }
+      const nextErrors = { ...errors };
+      delete nextErrors[field];
+      return nextErrors;
+    });
+    setMessage('');
+  }
+
   function addVehicleRow() {
     const rowId = nextVehicleRowId.current;
     nextVehicleRowId.current += 1;
@@ -186,13 +272,14 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
     const endYears = formData.getAll('to');
 
     // Each vehicle row adds one value to each of these lists in the same order.
-    const compatibilities = modelIds.map((modelId, index) => ({
+    const compatibilities: CompatibilityInput[] = modelIds.map((modelId, index) => ({
       car_model_id: Number(modelId),
       year_from: Number(startYears[index]),
       year_to: Number(endYears[index]),
     }));
-    if (compatibilities.some((vehicle) => vehicle.year_to < vehicle.year_from)) {
-      setMessage('End year must follow start year.');
+    const compatibilityError = findCompatibilityError(compatibilities);
+    if (compatibilityError) {
+      setMessage(compatibilityError);
       setMessageRole('alert');
       return;
     }
@@ -215,6 +302,8 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
     if (photo) upload.set('image', photo);
 
     setIsSaving(true);
+    setFieldErrors({});
+    setMessage('');
     try {
       if (product) {
         await api.patch(`/products/${product.id}`, upload);
@@ -231,11 +320,19 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
         setMessageRole('status');
       }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Product creation failed.');
+      setMessage(describeSaveError(error));
+      if (error instanceof ApiError) {
+        setFieldErrors(error.fields);
+      }
+      setMessage(error instanceof Error ? error.message : isEditing ? 'Product update failed.' : 'Product creation failed.');
       setMessageRole('alert');
     } finally {
       setIsSaving(false);
     }
+  }
+
+  if (product?.status === 'REMOVED') {
+    return <p role="alert">This listing was removed and cannot be edited.</p>;
   }
 
   return (
@@ -243,22 +340,55 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
       <h1>{isEditing ? 'Edit product' : 'Create product'}</h1>
       <div className="panel stack stack--lg">
         <div className="form-grid">
-          <Input className="form-grid__wide" label="Name" name="name" defaultValue={product?.name} required maxLength={200} />
-          <Textarea className="form-grid__wide" label="Description" name="description" defaultValue={product?.description} required />
+          <Input
+            className="form-grid__wide"
+            label="Name"
+            name="name"
+            defaultValue={product?.name}
+            onChange={() => clearFieldError('name')}
+            error={fieldErrors.name}
+            required
+            maxLength={200}
+          />
+          <Textarea
+            className="form-grid__wide"
+            label="Description"
+            name="description"
+            defaultValue={product?.description}
+            onChange={() => clearFieldError('description')}
+            error={fieldErrors.description}
+            required
+          />
           <ReferenceSelect
             label="Category"
             path="/categories"
             name="category"
-            value={product ? String(product.category.id) : undefined}
+            value={categoryId}
+            onChange={(value) => {
+              setCategoryId(value);
+              clearFieldError('category_id');
+            }}
+            error={fieldErrors.category_id}
             required
           />
-          <Input label="Part number" name="part_number" defaultValue={product?.part_number ?? ''} maxLength={100} />
+          <Input
+            label="Part number"
+            name="part_number"
+            defaultValue={product?.part_number ?? ''}
+            onChange={() => clearFieldError('part_number')}
+            error={fieldErrors.part_number}
+            maxLength={100}
+          />
           <div className="form-grid__wide form-grid product-form__inventory">
             <Select
               label="Condition"
               options={[{ value: 'NEW', label: 'New' }, { value: 'USED', label: 'Used' }]}
               value={isUsed ? 'USED' : 'NEW'}
-              onChange={(event) => setIsUsed(event.target.value === 'USED')}
+              onChange={(event) => {
+                setIsUsed(event.target.value === 'USED');
+                clearFieldError('condition');
+              }}
+              error={fieldErrors.condition}
             />
             <Input
               label="Price"
@@ -266,13 +396,28 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
               type="number"
               unit="USD"
               value={price}
-              onChange={(event) => setPrice(event.target.value)}
+              onChange={(event) => {
+                setPrice(event.target.value);
+                clearFieldError('price');
+              }}
+              error={fieldErrors.price}
               step=".01"
               min=".01"
               max="99999999.99"
               required
             />
-            <Input label="Stock" name="stock" type="number" defaultValue={product?.stock} step="1" min="0" max="2147483647" required />
+            <Input
+              label="Stock"
+              name="stock"
+              type="number"
+              defaultValue={product?.stock}
+              onChange={() => clearFieldError('stock')}
+              error={fieldErrors.stock}
+              step="1"
+              min="0"
+              max="2147483647"
+              required
+            />
           </div>
           {Number(price) > 0 && Number.isFinite(Number(price)) && (
             <p className="form-grid__wide product-form__price-estimate" aria-live="polite">
@@ -285,6 +430,8 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
               label="Condition notes and known defects"
               name="notes"
               defaultValue={product?.condition_notes ?? ''}
+              onChange={() => clearFieldError('condition_notes')}
+              error={fieldErrors.condition_notes}
               required
             />
           )}
@@ -318,9 +465,22 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
         </div>
 
         <div className="product-form__vehicles stack">
+          <div className="product-form__section-heading">
+            <h2>Compatible vehicles</h2>
+            <p className="product-form__hint">
+              Add each manufacturer, model and production year range this part fits. Customers see these
+              vehicles on the product page and use them to search, so you are responsible for their accuracy.
+            </p>
+          </div>
+          {vehicleRowIds.length === 0 && (
+            <p className="product-form__hint">No compatible vehicles added yet.</p>
+          )}
+          {vehicleRowIds.map((rowId, index) => (
+          {fieldErrors.compatibilities && <p className="form-message" role="alert">{fieldErrors.compatibilities}</p>}
           {vehicleRowIds.map((rowId) => (
             <VehicleCompatibility
               key={rowId}
+              position={index + 1}
               initialValue={product?.compatibilities[rowId]}
               onRemove={() => removeVehicleRow(rowId)}
             />

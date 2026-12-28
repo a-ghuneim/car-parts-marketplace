@@ -34,12 +34,25 @@ export const publicProductFilters = paginationSchema.extend({
   path: ["year"],
 });
 
-const year = z.number().int().min(1900).max(32_767);
+const year = z.number("Enter a whole year")
+  .int("Enter a whole year")
+  .min(1900, "Years must be 1900 or later")
+  .max(32_767, "Enter a valid year");
 const compatibility = z.strictObject({
   car_model_id: databaseIdSchema,
   year_from: year,
   year_to: year,
-}).refine(vehicle => vehicle.year_from <= vehicle.year_to);
+}).refine(vehicle => vehicle.year_from <= vehicle.year_to, {
+  message: "Starting year cannot exceed ending year",
+  path: ["year_to"],
+});
+
+type Compatibility = z.infer<typeof compatibility>;
+
+/** Identifies one model and year range, matching the table's unique constraint. */
+export function compatibilityKey(vehicle: Compatibility) {
+  return `${vehicle.car_model_id}/${vehicle.year_from}/${vehicle.year_to}`;
+}
 
 function requiredText(maxLength: number) {
   return z.string().trim().min(1).max(maxLength).refine(text => !text.includes("\0"));
@@ -57,7 +70,10 @@ const productFields = z.strictObject({
   compatibilities: z.array(compatibility).default([]),
 });
 export const productPatchSchema = productFields
- .extend({ compatibilities: z.array(compatibility).optional() })
+ .extend({
+   compatibilities: z.array(compatibility).optional(),
+   status: z.enum(["ACTIVE", "ARCHIVED"]).optional(),
+ })
  .partial();
 
 const productSchema = productFields
@@ -66,12 +82,13 @@ const productSchema = productFields
     path: ["condition_notes"],
   })
   .refine(product => {
-    const vehicleRanges = product.compatibilities.map(vehicle =>
-      `${vehicle.car_model_id}/${vehicle.year_from}/${vehicle.year_to}`,
-    );
+    const vehicleRanges = product.compatibilities.map(compatibilityKey);
     const uniqueRanges = new Set(vehicleRanges);
     return uniqueRanges.size === vehicleRanges.length;
-  }, "Duplicate compatibility");
+  }, {
+    message: "Each vehicle model and year range can be listed only once",
+    path: ["compatibilities"],
+  });
 
 function parseProductJson(data: string) {
   let raw: unknown;

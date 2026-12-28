@@ -6,6 +6,13 @@ interface CatalogEntry {
   name: string;
 }
 
+const OLDEST_VEHICLE_YEAR = 1990;
+const newestVehicleYear = new Date().getFullYear() + 1;
+export const vehicleYears = Array.from(
+  { length: newestVehicleYear - OLDEST_VEHICLE_YEAR + 1 },
+  (_, index) => String(newestVehicleYear - index),
+);
+
 // The API has no icon field, so each category name maps to a drawing in PartGlyph.tsx.
 // Names not listed here show the default nut.
 const categoryIcons: Record<string, string> = {
