@@ -13,6 +13,19 @@ export interface Category extends Subcategory {
   subcategories: Subcategory[];
 }
 
+/** Product summary returned by GET /api/products */
+export interface ProductSummary {
+  id: number;
+  name: string;
+  part_number: string | null;
+  condition: 'NEW' | 'USED';
+  price: string;
+  stock: number;
+  image_url: string;
+  category: { id: number; name: string };
+  seller: { id: number; store_name: string; location: string };
+}
+
 /** The catalog service combines GET /api/car-makes and GET /api/car-makes/:id/models. */
 export interface VehicleMake {
   id: number;
