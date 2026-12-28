@@ -17,6 +17,7 @@ interface ReferenceSelectProps {
   defaultValue?: string;
   required?: boolean;
   placeholder?: string;
+  error?: string;
   onChange?: (value: string) => void;
 }
 
