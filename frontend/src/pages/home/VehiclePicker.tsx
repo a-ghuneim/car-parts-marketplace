@@ -2,18 +2,14 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, DataState, Select } from '@/components/ui';
 import { useAsync } from '@/hooks/useAsync';
-import { getVehicles } from '@/services/catalog';
-
-const OLDEST_YEAR = 1990;
-const newestYear = new Date().getFullYear() + 1;
-const years = Array.from({ length: newestYear - OLDEST_YEAR + 1 }, (_, i) => String(newestYear - i));
+import { getVehicles, vehicleYears } from '@/services/catalog';
 
 /** Choose a car, land on the shop filtered to parts that fit it. */
 export default function VehiclePicker() {
   const navigate = useNavigate();
   const vehicles = useAsync(getVehicles);
-  const [make, setMake] = useState('');
-  const [model, setModel] = useState('');
+  const [makeId, setMakeId] = useState('');
+  const [modelId, setModelId] = useState('');
   const [year, setYear] = useState('');
   const [missingMake, setMissingMake] = useState(false);
 
@@ -26,18 +22,18 @@ export default function VehiclePicker() {
   }
 
   const makes = vehicles.data ?? [];
-  const models = makes.find((item) => item.name === make)?.models ?? [];
+  const models = makes.find((item) => String(item.id) === makeId)?.models ?? [];
   const ready = makes.length > 0;
   const makePlaceholder = vehicles.status === 'loading' ? 'Loading' : ready ? 'Any make' : 'No cars yet';
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (!make) {
+    if (!makeId) {
       setMissingMake(true);
       return;
     }
-    const query = new URLSearchParams({ make });
-    if (model) query.set('model', model);
+    const query = new URLSearchParams({ make_id: makeId });
+    if (modelId) query.set('model_id', modelId);
     if (year) query.set('year', year);
     navigate(`/shop?${query}`);
   };
@@ -47,29 +43,34 @@ export default function VehiclePicker() {
       <Select
         label="Make"
         placeholder={makePlaceholder}
-        options={makes.map((item) => item.name)}
-        value={make}
+        options={makes.map((item) => ({ value: String(item.id), label: item.name }))}
+        value={makeId}
         disabled={!ready}
         error={missingMake ? 'Choose a make first.' : undefined}
         onChange={(event) => {
-          setMake(event.target.value);
-          setModel('');
+          setMakeId(event.target.value);
+          setModelId('');
+          setYear('');
           setMissingMake(false);
         }}
       />
       <Select
         label="Model"
         placeholder="Any model"
-        options={models.map((item) => item.name)}
-        value={model}
+        options={models.map((item) => ({ value: String(item.id), label: item.name }))}
+        value={modelId}
         disabled={models.length === 0}
-        onChange={(event) => setModel(event.target.value)}
+        onChange={(event) => {
+          setModelId(event.target.value);
+          setYear('');
+        }}
       />
       <Select
         label="Year"
-        placeholder="Any year"
-        options={years}
+        placeholder={modelId ? 'Any year' : 'Select a model first'}
+        options={vehicleYears}
         value={year}
+        disabled={!modelId}
         onChange={(event) => setYear(event.target.value)}
       />
       <Button type="submit" variant="dark" className="picker__submit" disabled={!ready}>Show parts that fit</Button>

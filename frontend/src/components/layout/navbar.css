@@ -121,6 +121,8 @@
 .category-menu__group:hover .category-menu__glyph { transform: rotate(-12deg) scale(1.08); }
 .category-menu h2 { margin-bottom: 8px; font-size: var(--text-lg); font-stretch: 106%; }
 .category-menu a { text-decoration: none; }
+.category-menu__link { display: block; color: inherit; }
+.category-menu__link:focus-visible .category-menu__glyph { transform: rotate(-12deg) scale(1.08); }
 .category-menu li a { display: block; padding: 6px 0; color: var(--steel); }
 .category-menu a:hover { color: var(--ink); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 
