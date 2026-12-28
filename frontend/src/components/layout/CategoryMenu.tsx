@@ -1,11 +1,11 @@
-import { m } from 'motion/react';
-import type { CSSProperties } from 'react';
-import { Link } from 'react-router-dom';
-import PartGlyph from '@/components/illustrations/PartGlyph';
-import { DataState, Skeleton } from '@/components/ui';
-import { useCategories } from '@/context/CategoriesContext';
-import { easeOut } from '@/lib/motion';
-import { categoryUrl } from '@/services/catalog';
+import { m } from "motion/react";
+import type { CSSProperties } from "react";
+import { Link } from "react-router-dom";
+import PartGlyph from "@/components/illustrations/PartGlyph";
+import { DataState, Skeleton } from "@/components/ui";
+import { useCategories } from "@/context/CategoriesContext";
+import { easeOut } from "@/lib/motion";
+import { categoryUrl } from "@/services/catalog";
 
 /** Panel that drops out of the navbar with every category and its subcategories. */
 export default function CategoryMenu() {
@@ -15,9 +15,12 @@ export default function CategoryMenu() {
     <m.div
       id="category-menu"
       className="category-menu on-surface"
-      initial={{ clipPath: 'inset(0 0 100% 0)' }}
-      animate={{ clipPath: 'inset(0 0 0% 0)' }}
-      exit={{ clipPath: 'inset(0 0 100% 0)', transition: { duration: 0.2, ease: easeOut } }}
+      initial={{ clipPath: "inset(0 0 100% 0)" }}
+      animate={{ clipPath: "inset(0 0 0% 0)" }}
+      exit={{
+        clipPath: "inset(0 0 100% 0)",
+        transition: { duration: 0.2, ease: easeOut },
+      }}
       transition={{ duration: 0.42, ease: easeOut }}
     >
       <div className="container category-menu__body">
@@ -32,11 +35,40 @@ export default function CategoryMenu() {
             <div className="category-menu__grid">
               {list.map((category, index) => (
                 <section key={category.id} className="category-menu__group" style={{ '--i': index } as CSSProperties}>
-                  <span className="category-menu__glyph"><PartGlyph name={category.icon} /></span>
-                  <h2><Link to={categoryUrl(category.slug)}>{category.name}</Link></h2>
+                  {/* The icon is the largest target, so it opens the category together with its name. */}
+                  <Link to={categoryUrl(category.slug)} className="category-menu__link">
+                    <span className="category-menu__glyph"><PartGlyph name={category.icon} /></span>
+                    <h2>{category.name}</h2>
+                  </Link>
+                  {category.subcategories.length > 0 && (
+                    <ul>
+                      {category.subcategories.map((sub) => (
+                        <li key={sub.id}><Link to={categoryUrl(category.slug, sub.slug)}>{sub.name}</Link></li>
+                      ))}
+                    </ul>
+                  )}
+                <section
+                  key={category.id}
+                  className="category-menu__group"
+                  style={{ "--i": index } as CSSProperties}
+                >
+                  <Link
+                    className="category-menu__glyph"
+                    to={categoryUrl(category.slug)}
+                    aria-label={`Browse ${category.name}`}
+                  >
+                    <PartGlyph name={category.icon} />
+                  </Link>
+                  <h2>
+                    <Link to={categoryUrl(category.slug)}>{category.name}</Link>
+                  </h2>
                   <ul>
                     {category.subcategories.map((sub) => (
-                      <li key={sub.id}><Link to={categoryUrl(category.slug, sub.slug)}>{sub.name}</Link></li>
+                      <li key={sub.id}>
+                        <Link to={categoryUrl(category.slug, sub.slug)}>
+                          {sub.name}
+                        </Link>
+                      </li>
                     ))}
                   </ul>
                 </section>

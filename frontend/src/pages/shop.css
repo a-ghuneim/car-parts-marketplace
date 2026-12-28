@@ -18,6 +18,11 @@
   gap: var(--space-3);
 }
 
+.shop-filters__note {
+  color: var(--steel);
+  font-size: var(--text-sm);
+}
+
 .shop-results {
   min-width: 0;
 }

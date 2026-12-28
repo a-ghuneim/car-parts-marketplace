@@ -21,6 +21,7 @@ interface ProductDetailsData {
   category: { name: string };
   seller: { store_name: string; location: string };
   compatibilities: {
+    id: number;
     car_make: string;
     car_model: string;
     year_from: number;
@@ -64,30 +65,73 @@ export default function ProductDetails() {
                 <AddToCartButton productId={item.id} productName={item.name} price={item.price} stock={item.stock} />
               </div>
               <p>{item.description}</p>
-              {item.condition === 'USED' && (
+              {item.condition_notes && (
                 <section className="product-details__condition stack">
-                  <h2>Used part condition and known defects</h2>
+                  <h2>{item.condition === 'USED' ? 'Used part condition and known defects' : 'Condition notes'}</h2>
                   <p>{item.condition_notes}</p>
                 </section>
               )}
               <p>Sold by {item.seller.store_name} · {item.seller.location}</p>
-              {item.compatibilities.length > 0 && (
-                <section className="stack">
-                  <h2>Seller-declared vehicle compatibility</h2>
-                  <p>Verify fitment with the seller before purchase.</p>
+              <section className="product-details__compatibility stack">
+                <h2>Seller-declared vehicle compatibility</h2>
+                <p>Compatibility is seller-declared and is not guaranteed. Verify fitment with the seller before purchase.</p>
+                {item.compatibilities.length > 0 ? (
                   <ul>
                     {item.compatibilities.map((vehicle) => (
-                      <li key={`${vehicle.car_make}-${vehicle.car_model}-${vehicle.year_from}-${vehicle.year_to}`}>
+                      <li key={vehicle.id}>
                         {vehicle.car_make} {vehicle.car_model}, {vehicle.year_from}–{vehicle.year_to}
                       </li>
                     ))}
                   </ul>
-                </section>
-              )}
+                ) : (
+                  <p>No compatible vehicles have been declared.</p>
+                )}
+              </section>
             </div>
           </article>
         )}
       </DataState>
     </section>
+  );
+}
+
+function ProductPurchaseAction({
+  productId,
+  stock,
+  price,
+  cartAvailable,
+  addToCart,
+}: {
+  productId: number;
+  stock: number;
+  price: string;
+  cartAvailable: boolean;
+  addToCart: (id: number, quantity: number, stock: number, price: string) => void;
+}) {
+  const [message, setMessage] = useState('');
+  const [isError, setIsError] = useState(false);
+  const isOutOfStock = stock === 0;
+
+  function handleAddToCart() {
+    try {
+      addToCart(productId, 1, stock, price);
+      setMessage('Added to cart.');
+      setIsError(false);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Unable to add this product to the cart.');
+      setIsError(true);
+    }
+  }
+
+  return (
+    <div className="product-details__purchase stack">
+      <Button disabled={isOutOfStock || !cartAvailable} onClick={handleAddToCart}>
+        {isOutOfStock ? 'Out of stock' : cartAvailable ? 'Add to cart' : 'Cart unavailable'}
+      </Button>
+      {message && <p role={isError ? 'alert' : 'status'}>{message}</p>}
+      {message && !isError && (
+        <Button as={Link} to="/cart" variant="secondary" size="sm">View cart</Button>
+      )}
+    </div>
   );
 }

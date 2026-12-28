@@ -5,6 +5,8 @@
 .product-form__preview { border-radius: var(--radius-control); object-fit:cover; }
 .product-form__price-estimate { margin: 0; color: var(--steel); }
 .product-form__vehicles, .product-form__footer { border-top: 1px solid var(--line); padding-top: var(--section-gap); }
+.product-form__section-heading h2 { margin: 0 0 var(--space-2); font-size: var(--text-xl); }
+.product-form__hint, .compatibility-fieldset__note { margin: 0; color: var(--steel); }
 
 .compatibility-fieldset {
   min-inline-size: 0;
