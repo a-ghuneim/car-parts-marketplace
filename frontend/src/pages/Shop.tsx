@@ -21,6 +21,7 @@ export default function Shop() {
   const categories = useCategories();
   const vehicles = useAsync(getVehicles);
   const page = Math.max(Number(searchParams.get('page') ?? '1') || 1, 1);
+  const selectedCondition = searchParams.get('condition')?.toUpperCase() ?? '';
   const urlSearch = searchParams.get('search') ?? searchParams.get('q') ?? '';
   const [searchTerm, setSearchTerm] = useState(urlSearch);
 
@@ -54,7 +55,6 @@ export default function Shop() {
     for (const key of [
       'search',
       'category_id',
-      'condition',
       'min_price',
       'max_price',
       'in_stock',
@@ -66,11 +66,12 @@ export default function Shop() {
       const value = searchParams.get(key);
       if (value) params[key] = value;
     }
+    if (selectedCondition) params.condition = selectedCondition;
     const query = searchParams.get('q');
     if (query) params.search = query;
     if (searchParams.has('category')) params.category_id = searchParams.get('category') ?? '';
     return api.get<ProductResponse>('/products', { signal, params });
-  }, [page, searchParams]);
+  }, [page, searchParams, selectedCondition]);
 
   const products = useAsync(load);
 
@@ -142,7 +143,7 @@ export default function Shop() {
               { value: 'NEW', label: 'New' },
               { value: 'USED', label: 'Used' },
             ]}
-            value={searchParams.get('condition') ?? ''}
+            value={selectedCondition}
             onChange={(event) => updateFilter('condition', event.target.value)}
           />
           {vehicles.status === 'error' && (

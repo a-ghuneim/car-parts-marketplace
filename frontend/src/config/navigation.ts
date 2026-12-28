@@ -33,7 +33,7 @@ export const footerColumns: FooterColumn[] = [
     links: [
       { to: '/shop', label: 'All parts' },
       { to: '/categories', label: 'Categories' },
-      { to: '/shop?condition=used', label: 'Used parts' },
+      { to: '/shop?condition=USED', label: 'Used parts' },
     ],
   },
   {
