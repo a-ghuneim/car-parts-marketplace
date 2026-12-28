@@ -37,6 +37,7 @@ export default function MobileMenu({ onNavigate }: MobileMenuProps) {
       <div className="mobile-menu__account">
         {user ? (
           <>
+            {user.role === 'CUSTOMER' && <Link to="/orders" onClick={onNavigate}>My orders</Link>}
             <Link to="/profile" onClick={onNavigate}>Profile</Link>
             {dashboard && (
               <Button as={Link} to={dashboard} variant="dark" size="lg" fullWidth onClick={onNavigate}>

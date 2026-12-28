@@ -11,6 +11,8 @@ import Checkout from '@/pages/Checkout';
 import CreateProduct from '@/pages/CreateProduct';
 import Login from '@/pages/Login';
 import NotFound from '@/pages/NotFound';
+import OrderDetail from '@/pages/OrderDetail';
+import Orders from '@/pages/Orders';
 import Placeholder from '@/pages/Placeholder';
 import Profile from '@/pages/Profile';
 import ProductDetails from '@/pages/ProductDetails';
@@ -39,6 +41,8 @@ export default function App() {
             <Route path="categories" element={<Categories />} />
             <Route path="cart" element={<Cart />} />
             <Route path="checkout" element={<Checkout />} />
+            <Route path="orders" element={<Orders />} />
+            <Route path="orders/:id" element={<OrderDetail />} />
             <Route path="sell" element={<Store />} />
             <Route path="profile" element={<Profile />} />
             <Route path="login" element={<Login />} />

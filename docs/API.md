@@ -670,12 +670,14 @@ Customer only. No body. Query: page, limit. Return customer-owned orders, newest
     "payable_amount": "155.00",
     "payment_method": "COD",
     "seller_orders": [
-      {"id": 201, "seller": {"id": 3, "store_name": "City Auto Parts"}, "subtotal": "90.00", "status": "PENDING"},
-      {"id": 202, "seller": {"id": 9, "store_name": "Auto Spares"}, "subtotal": "65.00", "status": "PENDING"}
+      {"id": 201, "seller": {"id": 3, "store_name": "City Auto Parts"}, "subtotal": "90.00", "status": "PENDING", "item_count": 2},
+      {"id": 202, "seller": {"id": 9, "store_name": "Auto Spares"}, "subtotal": "65.00", "status": "PENDING", "item_count": 1}
     ]
   }
 ]
 ```
+
+`item_count` is the number of units in that seller's part of the order (the sum of its item quantities). Orders placed at the same moment are ordered by ID, newest first, so pages never overlap. `payable_amount` leaves out cancelled seller orders, like CustomerOrderDetail.
 
 ### GET /orders/:id
 
