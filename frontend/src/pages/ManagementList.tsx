@@ -161,6 +161,7 @@ export function ConfirmAction({ label, subject, onConfirm }: ConfirmActionProps)
     }
 
     setIsUpdating(true);
+    setErrorMessage('');
     try {
       await onConfirm();
     } catch (error) {
