@@ -93,5 +93,6 @@ Remove-Item Env:RUN_DB_TESTS
 - [Requirements and MVP scope](docs/REQUIREMENTS.md) covers the CPM-14 cart revision and acceptance criteria.
 - [REST API contract](docs/API.md) lists routes, permissions, request bodies, and response formats.
 - [PostgreSQL v2 ERD](docs/ERD.md) shows the ten application tables and their relationships.
+- [Trainer demonstration](docs/TRAINER_DEMO.md) walks through approval, listing, checkout, and delivery tracking.
 
 The cart persists in the current browser through React Context and `localStorage`. It has no cross-device sync or server storage. Checkout requires an authenticated customer and uses cash on delivery only. The UI blocks repeated submissions while a request is running, but the MVP has no durable checkout idempotency. If the result is uncertain, check order history before trying again.
