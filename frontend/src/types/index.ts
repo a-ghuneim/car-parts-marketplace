@@ -21,6 +21,12 @@ export interface FooterColumn {
   links: LinkItem[];
 }
 
+export interface ListingDraft {
+  name: string;
+  price: string;
+  condition: 'NEW' | 'USED';
+}
+
 /** The signed-in user, as the layouts need it. Extend this when auth is built. */
 export interface SessionUser {
   name: string;

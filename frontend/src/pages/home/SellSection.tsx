@@ -2,23 +2,23 @@ import { animate, m, useMotionValue, useReducedMotion } from 'motion/react';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Input, SegmentedControl } from '@/components/ui';
+import { dashboardPath, useSession } from '@/context/Session';
 import { money } from '@/lib/format';
+import type { ListingDraft } from '@/types';
 
 const conditions = [
-  { value: 'new', label: 'New' },
-  { value: 'used', label: 'Used' },
-  { value: 'refurbished', label: 'Refurbished' },
+  { value: 'NEW', label: 'New' },
+  { value: 'USED', label: 'Used' },
 ] as const;
-
-type Condition = (typeof conditions)[number]['value'];
 
 /** Invites sellers in: fill in three details and the hanging tag writes itself. */
 export default function SellSection() {
   const navigate = useNavigate();
+  const { state: session } = useSession();
   const reduceMotion = useReducedMotion();
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
-  const [condition, setCondition] = useState<Condition>('used');
+  const [condition, setCondition] = useState<ListingDraft['condition']>('USED');
   const tilt = useMotionValue(0);
 
   const swing = (push: number) => {
@@ -28,8 +28,12 @@ export default function SellSection() {
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    // The sell page can read these from useLocation().state to pre-fill the listing form
-    navigate('/sell', { state: { name, price, condition } });
+    if (dashboardPath(session.data) === '/dashboard') {
+      const listingDraft: ListingDraft = { name: name.trim(), price, condition };
+      navigate('/dashboard/listings/new', { state: { listingDraft } });
+    } else {
+      navigate('/sell');
+    }
   };
 
   const amount = Number(price);
@@ -52,7 +56,9 @@ export default function SellSection() {
           <Input
             label="Price"
             type="number"
-            min="0"
+            min="0.01"
+            max="99999999.99"
+            step="0.01"
             inputMode="decimal"
             unit="USD"
             value={price}
@@ -71,7 +77,7 @@ export default function SellSection() {
             }}
           />
         </div>
-        <Button type="submit" size="lg">Start this listing</Button>
+        <Button type="submit" size="lg" disabled={session.status === 'loading'}>Start this listing</Button>
       </form>
 
       <div className="sell__display" aria-hidden="true">

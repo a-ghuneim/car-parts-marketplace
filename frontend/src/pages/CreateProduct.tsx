@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Button, DataState, Input, Select, Skeleton, Textarea } from '@/components/ui';
 import ReferenceSelect from '@/components/ui/ReferenceSelect';
 import { useAsync } from '@/hooks/useAsync';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { api, ApiError, productImageUrl } from '@/lib/api';
 import { money } from '@/lib/format';
+import type { ListingDraft } from '@/types';
 import VehicleCompatibility, { type SavedCompatibility } from './seller/VehicleCompatibility';
 import './create-product.css';
 
@@ -53,6 +54,8 @@ function findCompatibilityError(compatibilities: CompatibilityInput[]) {
 
 export default function CreateProduct() {
   const { id: productId } = useParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const loadProduct = useCallback(async (signal: AbortSignal) => {
     if (!productId) {
       return null;
@@ -64,7 +67,9 @@ export default function CreateProduct() {
   usePageTitle(productId ? 'Edit product' : 'Create product');
 
   if (!productId) {
-    return <ProductForm key="new" product={null} />;
+    const draft = location.state?.listingDraft as ListingDraft | undefined;
+    const clearDraft = draft ? () => navigate(location.pathname, { replace: true, state: null }) : undefined;
+    return <ProductForm key="new" product={null} draft={draft} onCreated={clearDraft} />;
   }
 
   return (
@@ -82,11 +87,18 @@ export default function CreateProduct() {
   );
 }
 
-function ProductForm({ product }: { product: ProductDetails | null }) {
+interface ProductFormProps {
+  product: ProductDetails | null;
+  draft?: ListingDraft;
+  onCreated?: () => void;
+}
+
+function ProductForm({ product, draft, onCreated }: ProductFormProps) {
   const isEditing = product !== null;
+  const [name, setName] = useState(product?.name ?? draft?.name ?? '');
   const [categoryId, setCategoryId] = useState(product ? String(product.category.id) : '');
-  const [isUsed, setIsUsed] = useState(product?.condition === 'USED');
-  const [price, setPrice] = useState(product?.price ?? '');
+  const [isUsed, setIsUsed] = useState((product?.condition ?? draft?.condition) === 'USED');
+  const [price, setPrice] = useState(product?.price ?? draft?.price ?? '');
   const [vehicleRowIds, setVehicleRowIds] = useState<number[]>(
     product?.compatibilities.map((_, index) => index) ?? [],
   );
@@ -212,11 +224,13 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
       } else {
         await api.post('/products', upload);
         form.reset();
+        setName('');
         setPrice('');
         choosePhoto(null);
         setIsUsed(false);
         setVehicleRowIds([]);
         setNotice({ text: 'Product created.', role: 'status' });
+        onCreated?.();
       }
     } catch (error) {
       if (error instanceof ApiError) {
@@ -250,8 +264,11 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
             className="form-grid__wide"
             label="Name"
             name="name"
-            defaultValue={product?.name}
-            onChange={() => clearFieldError('name')}
+            value={name}
+            onChange={(event) => {
+              setName(event.target.value);
+              clearFieldError('name');
+            }}
             error={fieldErrors.name}
             required
             maxLength={200}
