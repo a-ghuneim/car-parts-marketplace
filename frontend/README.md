@@ -1,6 +1,6 @@
 # Frontend
 
-From the `frontend` directory, run `npm ci` to install dependencies and `npm run dev` to start the React app. Open `http://localhost:5173`. Vite forwards `/api` and `/uploads` to the local backend on port 3001. See the [backend setup](../backend/README.md) to run both parts together.
+From the `frontend` directory, run `npm ci` and `npm run dev`. Open `http://localhost:5173`. Vite forwards `/api` and `/uploads` to the local API on port 3001. See the [local setup guide](../README.md#start-from-a-clean-clone) to start both parts and the [environment guide](../README.md#environment-variables) to change the API URL.
 
 ## Where to start reading
 
@@ -15,6 +15,6 @@ Open `/styleguide` to see the shared controls from `src/components/ui`. The link
 
 With the backend running, sign in with a [demo account](../backend/src/database/seeds/README.md#demo-sign-in). A direct link to `/dashboard/listings` or `/admin/users` sends you to sign in first. Approved sellers return to the listings page and administrators return to the users page when they sign in with the matching role. The session is restored through `/api/auth/me` when you refresh the page.
 
-At phone widths, use **Open menu** to navigate the marketplace or dashboard. On desktop, the dashboard sidebar can collapse to icons. Many destination pages are placeholders for their respective feature tasks.
+At phone widths, use **Open menu** to navigate the marketplace or dashboard. On desktop, the dashboard sidebar can collapse to icons.
 
 Run `npm run build` to check the TypeScript code and create a production build.
