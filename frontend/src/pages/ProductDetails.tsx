@@ -1,7 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import AddToCartButton from '@/components/products/AddToCartButton';
 import { Button, DataState, Skeleton, StockBadge } from '@/components/ui';
-import { useCart } from '@/context/useCart';
 import { useAsync } from '@/hooks/useAsync';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { api } from '@/lib/api';
@@ -31,7 +31,6 @@ interface ProductDetailsData {
 
 export default function ProductDetails() {
   const { id = '' } = useParams();
-  const cart = useCart();
   const loadProduct = useCallback(async (signal: AbortSignal) => {
     const response = await api.get<{ data: ProductDetailsData }>(`/products/${id}`, { signal });
     return response.data;
@@ -62,7 +61,9 @@ export default function ProductDetails() {
               {item.part_number && <p>OEM / part number: {item.part_number}</p>}
               <p className="product-details__price">{money(Number(item.price))}</p>
               <StockBadge stock={item.stock} />
-              <ProductPurchaseAction productId={item.id} stock={item.stock} price={item.price} cartAvailable={cart.available} addToCart={cart.add} />
+              <div className="product-details__purchase">
+                <AddToCartButton productId={item.id} productName={item.name} price={item.price} stock={item.stock} />
+              </div>
               <p>{item.description}</p>
               {item.condition_notes && (
                 <section className="product-details__condition stack">

@@ -29,7 +29,7 @@
   font-weight: 700;
 }
 
-.product-details__purchase { justify-items: start; }
+.product-details__purchase { display: flex; }
 
 .product-details__condition {
   border-inline-start: 4px solid var(--accent);

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import AddToCartButton from '@/components/products/AddToCartButton';
+import { Button, DataState, Input, Select, Skeleton, StockBadge } from '@/components/ui';
 import { Button, DataState, Input, Select } from '@/components/ui';
 import ProductCard, { ProductCardSkeleton } from '@/components/ProductCard';
 import { useCategories } from '@/context/CategoriesContext';
@@ -229,6 +231,39 @@ export default function Shop() {
                 <p className="shop-results__count">{response.meta.total} {response.meta.total === 1 ? 'part' : 'parts'} found</p>
                 <div className="shop-grid">
                   {response.data.map((product) => (
+                    <article className="panel shop-card" key={product.id}>
+                      {/* The name below is the link screen readers use, so the photo link is skipped. */}
+                      <Link to={`/products/${product.id}`} className="shop-card__image" tabIndex={-1} aria-hidden="true">
+                        <img src={new URL(product.image_url, apiOrigin).href} alt="" loading="lazy" />
+                      </Link>
+                      <div className="shop-card__body">
+                        <p className="shop-card__category">{product.category.name}</p>
+                        <h2 className="shop-card__name" title={product.name}>
+                          <Link to={`/products/${product.id}`}>{product.name}</Link>
+                        </h2>
+                        <p className="shop-card__part" title={product.part_number ?? undefined}>
+                          {product.part_number ? `OEM: ${product.part_number}` : 'No OEM number'}
+                        </p>
+                        <div className="shop-card__status">
+                          <span>{formatEnumLabel(product.condition)}</span>
+                          <StockBadge stock={product.stock} />
+                        </div>
+                        <p className="shop-card__seller" title={`${product.seller.store_name}, ${product.seller.location}`}>
+                          Sold by <strong>{product.seller.store_name}</strong>
+                        </p>
+                        <div className="shop-card__footer">
+                          <p className="shop-card__price">{money(Number(product.price))}</p>
+                          <AddToCartButton
+                            productId={product.id}
+                            productName={product.name}
+                            price={product.price}
+                            stock={product.stock}
+                            size="sm"
+                            fullWidth
+                          />
+                        </div>
+                      </div>
+                    </article>
                     <ProductCard key={product.id} product={product} />
                   ))}
                 </div>
