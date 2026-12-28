@@ -1,5 +1,6 @@
 /** A seller's part of an order moves through these statuses on its own. */
-export type SellerOrderStatus = 'PENDING' | 'CONFIRMED' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+export const sellerOrderStatuses = ['PENDING', 'CONFIRMED', 'SHIPPED', 'DELIVERED', 'CANCELLED'] as const;
+export type SellerOrderStatus = typeof sellerOrderStatuses[number];
 
 /** One product line as it was when the order was placed. */
 export interface OrderItem {
@@ -10,6 +11,28 @@ export interface OrderItem {
   quantity: number;
   unit_price: string;
   line_total: string;
+}
+
+export interface SellerOrderPortion {
+  id: number;
+  seller: { id: number; store_name: string };
+  subtotal: string;
+  status: SellerOrderStatus;
+  items: OrderItem[];
+}
+
+export interface SellerOrderDetail {
+  id: number;
+  order_id: number;
+  status: SellerOrderStatus;
+  subtotal: string;
+  payment_method: string;
+  recipient_name: string;
+  recipient_phone: string;
+  shipping_address: string;
+  notes: string | null;
+  created_at: string;
+  items: OrderItem[];
 }
 
 /** CustomerOrderDetail from POST /orders and GET /orders/:id */
@@ -23,13 +46,7 @@ export interface CustomerOrderDetail {
   total_amount: string;
   payable_amount: string;
   created_at: string;
-  seller_orders: {
-    id: number;
-    seller: { id: number; store_name: string };
-    subtotal: string;
-    status: SellerOrderStatus;
-    items: OrderItem[];
-  }[];
+  seller_orders: SellerOrderPortion[];
 }
 
 /** CustomerOrderSummary from GET /orders */
@@ -51,6 +68,14 @@ export interface CustomerOrderSummary {
 export interface CustomerOrderPage {
   data: CustomerOrderSummary[];
   meta: { page: number; limit: number; total: number; total_pages: number };
+}
+
+export interface AdminOrderSummary extends CustomerOrderSummary {
+  customer: { id: number; name: string };
+}
+
+export interface AdminOrderDetail extends CustomerOrderDetail {
+  customer: AdminOrderSummary['customer'];
 }
 
 const paymentMethodLabels: Record<string, string> = { COD: 'Cash on delivery' };

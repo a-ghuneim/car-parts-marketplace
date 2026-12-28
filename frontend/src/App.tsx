@@ -2,6 +2,8 @@ import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
 import { lazy } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import MarketplaceLayout from '@/layouts/MarketplaceLayout';
+import AdminOrderDetail from '@/pages/AdminOrderDetail';
+import AdminOrders from '@/pages/AdminOrders';
 import AdminProducts from '@/pages/AdminProducts';
 import AdminSellers from '@/pages/AdminSellers';
 import AdminUsers from '@/pages/AdminUsers';
@@ -18,6 +20,8 @@ import Profile from '@/pages/Profile';
 import ProductDetails from '@/pages/ProductDetails';
 import ReferenceManager from '@/pages/ReferenceManager';
 import Register from '@/pages/Register';
+import SellerOrderDetail from '@/pages/SellerOrderDetail';
+import SellerOrders from '@/pages/SellerOrders';
 import SellerProducts from '@/pages/SellerProducts';
 import Shop from '@/pages/Shop';
 import Store from '@/pages/Store';
@@ -60,7 +64,8 @@ export default function App() {
             <Route path="listings" element={<SellerProducts />} />
             <Route path="listings/new" element={<CreateProduct />} />
             <Route path="listings/:id" element={<CreateProduct />} />
-            <Route path="orders" element={<Placeholder title="Orders" />} />
+            <Route path="orders" element={<SellerOrders />} />
+            <Route path="orders/:id" element={<SellerOrderDetail />} />
             <Route path="settings" element={<Store dashboard />} />
             <Route path="*" element={<NotFound />} />
           </Route>
@@ -78,7 +83,8 @@ export default function App() {
               path="car-makes"
               element={<ReferenceManager key="makes" title="Manufacturers" path="/admin/car-makes" description={false} />}
             />
-            <Route path="orders" element={<Placeholder title="Orders" />} />
+            <Route path="orders" element={<AdminOrders />} />
+            <Route path="orders/:id" element={<AdminOrderDetail />} />
             <Route path="users" element={<AdminUsers />} />
             <Route path="sellers" element={<AdminSellers />} />
             <Route path="*" element={<NotFound />} />

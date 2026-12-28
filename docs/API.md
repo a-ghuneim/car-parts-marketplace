@@ -741,6 +741,8 @@ Request:
 
 A request to set the existing status returns the existing order unchanged (no side effects). Other invalid transitions return 409 INVALID_STATUS_TRANSITION. Cancellation before shipment must lock the seller order, restore all corresponding product quantities exactly once, and set CANCELLED in the same transaction. Seller order status changes never modify other sellers' portions. Admins use the separate admin route in section 10.
 
+If restoring stock would exceed a listing's stock limit, cancellation returns 409 STOCK_LIMIT_EXCEEDED and leaves the order and stock unchanged. Lower the listing's stock and retry.
+
 ## 10. Admin management (CPM-32–36, 55, 58)
 
 All routes here require ADMIN role. List routes are paginated unless noted; IDs refer to the entity named in the route. Responses are wrapped in the standard envelope.

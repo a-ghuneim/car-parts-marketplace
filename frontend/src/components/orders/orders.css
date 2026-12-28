@@ -80,3 +80,5 @@
 .order-page__heading h1 { margin: 0; }
 .order-page__date { max-width: none; margin: 0; color: var(--steel); font-weight: 600; }
 .order-back-link { color: var(--steel); font-weight: 600; }
+.order-management__sellers { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.order-management__sellers li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }

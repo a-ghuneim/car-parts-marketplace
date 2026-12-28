@@ -2,7 +2,7 @@ import type { Knex } from "knex";
 import db from "../config/database.js";
 import { AppError, CheckoutConflictError } from "../errors/AppError.js";
 import type { PaginationInput } from "../validators/common.validator.js";
-import type { CreateOrderInput, OrderItemInput } from "../validators/orders.validator.js";
+import type { CreateOrderInput, OrderItemInput, OrderStatusFilters } from "../validators/orders.validator.js";
 import { listPage } from "./pagination.service.js";
 
 // orders.total_amount and seller_orders.subtotal are NUMERIC(12, 2): at most 9,999,999,999.99.
@@ -42,7 +42,7 @@ export function formatCents(cents: bigint): string {
   return `${whole}.${fraction}`;
 }
 
-function formatPaymentMethod(paymentMethod: string) {
+export function formatPaymentMethod(paymentMethod: string) {
   return paymentMethodLabels[paymentMethod] ?? paymentMethod.toUpperCase();
 }
 
@@ -291,61 +291,96 @@ function formatSellerOrder(sellerOrder: SellerOrderRow) {
   };
 }
 
-/** The customer's view of one of their orders, grouped by seller. */
-export async function getCustomerOrder(customerId: number, orderId: number, connection: Knex = db) {
-  const order = await connection("orders")
-    .where({ id: orderId, customer_id: customerId })
-    .first(
-      "id",
-      "customer_id",
-      "recipient_name",
-      "recipient_phone",
-      "shipping_address",
-      "notes",
-      "payment_method",
-      "total_amount",
-      "created_at",
-    );
-  if (!order) {
-    throw new AppError(404, "Order not found");
-  }
+interface OrderItemRow {
+  id: number;
+  seller_order_id: number;
+  product_id: number;
+  product_name: string;
+  product_condition: string;
+  quantity: number;
+  unit_price: string;
+}
 
-  const sellerOrders = await connection("seller_orders as so")
-    .join("seller_profiles as s", "s.id", "so.seller_id")
-    .where("so.order_id", orderId)
-    .orderBy("so.id")
-    .select("so.id", "so.seller_id", "s.store_name", "so.subtotal", "so.status");
-  const items = await connection("order_items")
-    .whereIn("seller_order_id", sellerOrders.map(sellerOrder => sellerOrder.id))
+export function orderItemsQuery(connection: Knex) {
+  return connection<OrderItemRow>("order_items")
     .orderBy("id")
     .select("id", "seller_order_id", "product_id", "product_name", "product_condition", "quantity", "unit_price");
+}
+
+export function formatOrderItem(item: OrderItemRow) {
+  return {
+    id: item.id,
+    product_id: item.product_id,
+    product_name: item.product_name,
+    product_condition: item.product_condition.toUpperCase(),
+    quantity: item.quantity,
+    unit_price: item.unit_price,
+    line_total: formatCents(toCents(item.unit_price) * BigInt(item.quantity)),
+  };
+}
+
+interface OrderDetailRow {
+  id: number;
+  customer_id: number;
+  recipient_name: string;
+  recipient_phone: string;
+  shipping_address: string;
+  notes: string | null;
+  payment_method: string;
+  total_amount: string;
+  created_at: Date;
+}
+
+function orderDetailsQuery(connection: Knex) {
+  return connection("orders as o").select(
+    "o.id", "o.customer_id", "o.recipient_name", "o.recipient_phone", "o.shipping_address",
+    "o.notes", "o.payment_method", "o.total_amount", "o.created_at",
+  );
+}
+
+async function formatOrderDetails(order: OrderDetailRow, connection: Knex) {
+  const sellerOrders = await connection("seller_orders as so")
+    .join("seller_profiles as s", "s.id", "so.seller_id")
+    .where("so.order_id", order.id)
+    .orderBy("so.id")
+    .select("so.id", "so.seller_id", "s.store_name", "so.subtotal", "so.status");
+  const items = await orderItemsQuery(connection)
+    .whereIn("seller_order_id", sellerOrders.map(sellerOrder => sellerOrder.id));
 
   return {
-    id: order.id,
-    customer_id: order.customer_id,
-    recipient_name: order.recipient_name,
-    recipient_phone: order.recipient_phone,
-    shipping_address: order.shipping_address,
-    notes: order.notes,
+    ...order,
     payment_method: formatPaymentMethod(order.payment_method),
-    total_amount: order.total_amount,
     payable_amount: payableAmount(sellerOrders),
-    created_at: order.created_at,
     seller_orders: sellerOrders.map(sellerOrder => ({
       ...formatSellerOrder(sellerOrder),
       items: items
         .filter(item => item.seller_order_id === sellerOrder.id)
-        .map(item => ({
-          id: item.id,
-          product_id: item.product_id,
-          product_name: item.product_name,
-          product_condition: item.product_condition.toUpperCase(),
-          quantity: item.quantity,
-          unit_price: item.unit_price,
-          line_total: formatCents(toCents(item.unit_price) * BigInt(item.quantity)),
-        })),
+        .map(formatOrderItem),
     })),
   };
+}
+
+export async function getCustomerOrder(customerId: number, orderId: number, connection: Knex = db) {
+  const order = await orderDetailsQuery(connection)
+    .where({ "o.id": orderId, "o.customer_id": customerId })
+    .first();
+  if (!order) {
+    throw new AppError(404, "Order not found");
+  }
+  return formatOrderDetails(order, connection);
+}
+
+export async function getAdminOrder(orderId: number) {
+  const order = await orderDetailsQuery(db)
+    .join("users as u", "u.id", "o.customer_id")
+    .where("o.id", orderId)
+    .first("u.name as customer_name");
+  if (!order) {
+    throw new AppError(404, "Order not found");
+  }
+  const { customer_name, ...orderDetails } = order;
+  const details = await formatOrderDetails(orderDetails, db);
+  return { ...details, customer: { id: details.customer_id, name: customer_name } };
 }
 
 interface OrderSummaryRow {
@@ -353,15 +388,18 @@ interface OrderSummaryRow {
   created_at: Date;
   total_amount: string;
   payment_method: string;
+  customer?: { id: number; name: string };
 }
 
-/** The customer's own orders, newest first, with each seller's part and its status. */
-export async function listCustomerOrders(customerId: number, { page, limit }: PaginationInput) {
-  const query = db<OrderSummaryRow>("orders")
-    .where("customer_id", customerId)
+function orderSummaryQuery() {
+  return db("orders as o")
     // The ID breaks ties between orders placed in the same instant, so pages never overlap.
-    .orderBy([{ column: "created_at", order: "desc" }, { column: "id", order: "desc" }])
-    .select("id", "created_at", "total_amount", "payment_method");
+    .orderBy("o.created_at", "desc")
+    .orderBy("o.id", "desc")
+    .select("o.id", "o.created_at", "o.total_amount", "o.payment_method");
+}
+
+async function listOrders(query: Knex.QueryBuilder, { page, limit }: PaginationInput) {
   const result = await listPage(query, page, limit);
   const orders = result.data as OrderSummaryRow[];
 
@@ -387,9 +425,7 @@ export async function listCustomerOrders(customerId: number, { page, limit }: Pa
     data: orders.map(order => {
       const orderSellerOrders = sellerOrders.filter(sellerOrder => sellerOrder.order_id === order.id);
       return {
-        id: order.id,
-        created_at: order.created_at,
-        total_amount: order.total_amount,
+        ...order,
         payable_amount: payableAmount(orderSellerOrders),
         payment_method: formatPaymentMethod(order.payment_method),
         seller_orders: orderSellerOrders.map(sellerOrder => ({
@@ -400,4 +436,22 @@ export async function listCustomerOrders(customerId: number, { page, limit }: Pa
       };
     }),
   };
+}
+
+export async function listCustomerOrders(customerId: number, filters: PaginationInput) {
+  const query = orderSummaryQuery().where("o.customer_id", customerId);
+  return listOrders(query, filters);
+}
+
+export async function listAdminOrders({ status, page, limit }: OrderStatusFilters) {
+  const query = orderSummaryQuery()
+    .join("users as u", "u.id", "o.customer_id")
+    .select(db.raw("json_build_object('id', u.id, 'name', u.name) as customer"));
+  if (status) {
+    // Match the order through one portion, then return all of its portions.
+    query.whereExists(db("seller_orders as so")
+      .whereRaw("so.order_id = o.id")
+      .where("so.status", status.toLowerCase()));
+  }
+  return listOrders(query, { page, limit });
 }

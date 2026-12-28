@@ -43,3 +43,14 @@ export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 export type OrderItemInput = CreateOrderInput["items"][number];
 
 export const orderListQuerySchema = paginationSchema;
+
+const sellerOrderStatus = z.enum(["PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"]);
+
+export const orderStatusFiltersSchema = paginationSchema.extend({
+  status: sellerOrderStatus.optional(),
+});
+
+export const updateSellerOrderStatusSchema = z.strictObject({ status: sellerOrderStatus });
+
+export type OrderStatusFilters = z.infer<typeof orderStatusFiltersSchema>;
+export type SellerOrderStatus = z.infer<typeof sellerOrderStatus>;
