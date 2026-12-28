@@ -5,27 +5,49 @@ import { useSession } from './Session';
 const cartKeyPrefix = 'partline.cart.';
 const guestCartKey = cartKeyPrefix + 'guest';
 
-function isPositiveInteger(value: number) {
-  return Number.isSafeInteger(value) && value > 0;
+const pricePattern = /^\d{1,8}(\.\d{1,2})?$/;
+
+function isPositiveInteger(value: unknown): value is number {
+  return Number.isSafeInteger(value) && Number(value) > 0;
 }
 
-function mergeCartLines(lines: CartLine[]) {
-  const quantitiesByProduct = new Map<number, number>();
+/** Keeps a saved price only when it looks like one the API sends, such as "45.00". */
+function readSeenPrice(value: unknown) {
+  return typeof value === 'string' && pricePattern.test(value) ? value : undefined;
+}
+
+/** Drops invalid entries from storage and combines lines for the same product. */
+function mergeCartLines(lines: unknown[]) {
+  const linesByProduct = new Map<number, CartLine>();
 
   for (const line of lines) {
-    if (!line || !isPositiveInteger(line.product_id) || !isPositiveInteger(line.quantity)) {
+    if (!line || typeof line !== 'object') {
+      continue;
+    }
+    const { product_id: productId, quantity, seen_price: seenPrice } = line as Record<string, unknown>;
+    if (!isPositiveInteger(productId) || !isPositiveInteger(quantity)) {
       continue;
     }
 
-    const currentQuantity = quantitiesByProduct.get(line.product_id) ?? 0;
-    const totalQuantity = Math.min(currentQuantity + line.quantity, Number.MAX_SAFE_INTEGER);
-    quantitiesByProduct.set(line.product_id, totalQuantity);
+    const existingLine = linesByProduct.get(productId);
+    const totalQuantity = Math.min((existingLine?.quantity ?? 0) + quantity, Number.MAX_SAFE_INTEGER);
+    const mergedLine: CartLine = { product_id: productId, quantity: totalQuantity };
+    const price = existingLine?.seen_price ?? readSeenPrice(seenPrice);
+    if (price) {
+      mergedLine.seen_price = price;
+    }
+    linesByProduct.set(productId, mergedLine);
   }
 
-  return Array.from(quantitiesByProduct, ([productId, quantity]) => ({
-    product_id: productId,
-    quantity,
-  }));
+  return Array.from(linesByProduct.values());
+}
+
+function checkQuantity(productId: number, quantity: number, totalQuantity: number, stock: number) {
+  const validQuantity = isPositiveInteger(quantity) && isPositiveInteger(totalQuantity);
+  const enoughStock = Number.isSafeInteger(stock) && totalQuantity <= stock;
+  if (!isPositiveInteger(productId) || !validQuantity || !enoughStock) {
+    throw new Error('Quantity exceeds available stock or is invalid.');
+  }
 }
 
 function readCart(storageKey: string): CartLine[] {
@@ -93,29 +115,48 @@ function useCartState(storageKey: string | null) {
     setSnapshot({ key: storageKey, lines: nextLines });
   }
 
-  function changeQuantity(productId: number, quantity: number, stock: number, addToExisting: boolean) {
+  function addToCart(productId: number, quantity: number, stock: number, price: string) {
     changeCart((currentLines) => {
       const existingLine = currentLines.find((line) => line.product_id === productId);
-      const existingQuantity = existingLine?.quantity ?? 0;
-      const totalQuantity = addToExisting ? existingQuantity + quantity : quantity;
-      const validQuantity = isPositiveInteger(quantity) && isPositiveInteger(totalQuantity);
-      const enoughStock = Number.isSafeInteger(stock) && totalQuantity <= stock;
+      const totalQuantity = (existingLine?.quantity ?? 0) + quantity;
+      checkQuantity(productId, quantity, totalQuantity, stock);
 
-      if (!isPositiveInteger(productId) || !validQuantity || !enoughStock) {
-        throw new Error('Quantity exceeds available stock or is invalid.');
+      // Remember the price shown when adding, so the cart can point out a later change.
+      const addedLine: CartLine = { product_id: productId, quantity: totalQuantity };
+      const seenPrice = readSeenPrice(price);
+      if (seenPrice) {
+        addedLine.seen_price = seenPrice;
       }
-
       const otherLines = currentLines.filter((line) => line.product_id !== productId);
-      return [...otherLines, { product_id: productId, quantity: totalQuantity }];
+      return [...otherLines, addedLine];
     });
+  }
+
+  function updateQuantity(productId: number, quantity: number, stock: number) {
+    changeCart((currentLines) => {
+      checkQuantity(productId, quantity, quantity, stock);
+      // Keep the line in place so the cart does not reorder while the shopper edits it.
+      return currentLines.map((line) => (line.product_id === productId ? { ...line, quantity } : line));
+    });
+  }
+
+  function acceptPrice(productId: number, price: string) {
+    const seenPrice = readSeenPrice(price);
+    if (!seenPrice) {
+      throw new Error('The current price could not be read.');
+    }
+    changeCart((currentLines) => currentLines.map((line) => (
+      line.product_id === productId ? { ...line, seen_price: seenPrice } : line
+    )));
   }
 
   return {
     lines,
     error,
     available: Boolean(storageKey),
-    add: (productId: number, quantity: number, stock: number) => changeQuantity(productId, quantity, stock, true),
-    update: (productId: number, quantity: number, stock: number) => changeQuantity(productId, quantity, stock, false),
+    add: addToCart,
+    update: updateQuantity,
+    acceptPrice,
     remove: (productId: number) => changeCart((lines) => lines.filter((line) => line.product_id !== productId)),
     clear: () => changeCart(() => []),
   };

@@ -62,7 +62,7 @@ export default function ProductDetails() {
               {item.part_number && <p>OEM / part number: {item.part_number}</p>}
               <p className="product-details__price">{money(Number(item.price))}</p>
               <StockBadge stock={item.stock} />
-              <ProductPurchaseAction productId={item.id} stock={item.stock} cartAvailable={cart.available} addToCart={cart.add} />
+              <ProductPurchaseAction productId={item.id} stock={item.stock} price={item.price} cartAvailable={cart.available} addToCart={cart.add} />
               <p>{item.description}</p>
               {item.condition_notes && (
                 <section className="product-details__condition stack">
@@ -97,13 +97,15 @@ export default function ProductDetails() {
 function ProductPurchaseAction({
   productId,
   stock,
+  price,
   cartAvailable,
   addToCart,
 }: {
   productId: number;
   stock: number;
+  price: string;
   cartAvailable: boolean;
-  addToCart: (id: number, quantity: number, stock: number) => void;
+  addToCart: (id: number, quantity: number, stock: number, price: string) => void;
 }) {
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
@@ -111,7 +113,7 @@ function ProductPurchaseAction({
 
   function handleAddToCart() {
     try {
-      addToCart(productId, 1, stock);
+      addToCart(productId, 1, stock, price);
       setMessage('Added to cart.');
       setIsError(false);
     } catch (error) {
