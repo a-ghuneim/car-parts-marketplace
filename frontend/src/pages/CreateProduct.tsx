@@ -135,19 +135,6 @@ function findCompatibilityError(compatibilities: CompatibilityInput[]) {
   return '';
 }
 
-function describeSaveError(error: unknown) {
-  if (!(error instanceof Error)) {
-    return 'The product could not be saved.';
-  }
-  if (error instanceof ApiError) {
-    const fieldMessages = Object.values(error.fields);
-    if (fieldMessages.length > 0) {
-      return `${error.message}: ${fieldMessages.join('; ')}.`;
-    }
-  }
-  return error.message;
-}
-
 export default function CreateProduct() {
   const { id: productId } = useParams();
   const loadProduct = useCallback(async (signal: AbortSignal) => {
@@ -245,10 +232,12 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
     const rowId = nextVehicleRowId.current;
     nextVehicleRowId.current += 1;
     setVehicleRowIds((previousIds) => [...previousIds, rowId]);
+    clearFieldError('compatibilities');
   }
 
   function removeVehicleRow(rowId: number) {
     setVehicleRowIds((previousIds) => previousIds.filter((id) => id !== rowId));
+    clearFieldError('compatibilities');
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -320,11 +309,11 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
         setMessageRole('status');
       }
     } catch (error) {
-      setMessage(describeSaveError(error));
       if (error instanceof ApiError) {
         setFieldErrors(error.fields);
       }
-      setMessage(error instanceof Error ? error.message : isEditing ? 'Product update failed.' : 'Product creation failed.');
+      const fallbackMessage = isEditing ? 'Product update failed.' : 'Product creation failed.';
+      setMessage(error instanceof Error ? error.message : fallbackMessage);
       setMessageRole('alert');
     } finally {
       setIsSaving(false);
@@ -464,7 +453,7 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
           )}
         </div>
 
-        <div className="product-form__vehicles stack">
+        <div className="product-form__vehicles stack" onChange={() => clearFieldError('compatibilities')}>
           <div className="product-form__section-heading">
             <h2>Compatible vehicles</h2>
             <p className="product-form__hint">
@@ -475,9 +464,8 @@ function ProductForm({ product }: { product: ProductDetails | null }) {
           {vehicleRowIds.length === 0 && (
             <p className="product-form__hint">No compatible vehicles added yet.</p>
           )}
-          {vehicleRowIds.map((rowId, index) => (
           {fieldErrors.compatibilities && <p className="form-message" role="alert">{fieldErrors.compatibilities}</p>}
-          {vehicleRowIds.map((rowId) => (
+          {vehicleRowIds.map((rowId, index) => (
             <VehicleCompatibility
               key={rowId}
               position={index + 1}

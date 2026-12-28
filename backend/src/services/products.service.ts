@@ -478,16 +478,11 @@ export async function updateProduct(
       const savedCompatibilities = await transaction("product_compatibilities")
         .where({ product_id: productId })
         .select("car_model_id", "year_from", "year_to");
-      const currentCompatibilities = patch.compatibilities ?? savedCompatibilities;
-      const conditionNotes = patch.condition === "NEW" && patch.condition_notes === undefined
-      const currentCompatibilities = productPatch.compatibilities === undefined
-        ? await transaction("product_compatibilities")
-          .where({ product_id: productId })
-          .select("car_model_id", "year_from", "year_to")
-        : productPatch.compatibilities;
-      const conditionNotes = productPatch.condition === "NEW" && productPatch.condition_notes === undefined
-        ? null
-        : productPatch.condition_notes ?? existing.condition_notes;
+      const currentCompatibilities = productPatch.compatibilities ?? savedCompatibilities;
+      let conditionNotes = productPatch.condition_notes;
+      if (conditionNotes === undefined) {
+        conditionNotes = productPatch.condition === "NEW" ? null : existing.condition_notes;
+      }
       const input = validateProductInput({
         name: productPatch.name ?? existing.name,
         description: productPatch.description ?? existing.description,
