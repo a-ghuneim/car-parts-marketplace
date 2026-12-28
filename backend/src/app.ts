@@ -19,6 +19,7 @@ import adminUsersRoutes from "./routes/admin-users.routes.js";
 import authRoutes from "./routes/auth.routes.js";
 import healthRoutes from "./routes/health.routes.js";
 import modelsRoutes from "./routes/models.routes.js";
+import ordersRoutes from "./routes/orders.routes.js";
 import productsRoutes from "./routes/products.routes.js";
 import referenceRoutes from "./routes/reference.routes.js";
 import sellerDashboardRoutes from "./routes/seller-dashboard.routes.js";
@@ -63,6 +64,7 @@ app.use("/api", referenceRoutes);
 app.use("/api", modelsRoutes);
 app.use("/api/products", productsRoutes);
 app.use("/api/seller/products", sellerProductsRoutes);
+app.use("/api/orders", ordersRoutes);
 
 app.use((_req, _res, next) => {
   next(new AppError(404, "Route not found"));
