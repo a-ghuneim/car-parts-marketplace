@@ -74,7 +74,7 @@ export default function Shop() {
     signal,
     params: {
       page,
-      limit: 20,
+      limit: 15,
       search: searchParams.get('q') || urlSearch || undefined,
       category_id: searchParams.get('category') ?? (selectedCategoryId || undefined),
       condition: selectedCondition || undefined,
